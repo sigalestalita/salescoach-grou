@@ -10,6 +10,9 @@ describe("custos de API", () => {
   it("precifica cada API pela unidade certa", () => {
     // 60 min depois da reunião = 1 h a 0,17
     expect(custoDaLinha(linha({ provedor: "assemblyai", operacao: "transcricao", modelo: "universal-2", quantidade: 60 }), p).usd).toBeCloseTo(0.17);
+    // Soniox: 0,10 por hora de trilha depois da reunião, 0,12 ao vivo
+    expect(custoDaLinha(linha({ provedor: "soniox", operacao: "transcricao", modelo: "stt-async-v6", quantidade: 120 }), p)).toEqual({ api: "assembly_gravacao", usd: 0.2 });
+    expect(custoDaLinha(linha({ provedor: "soniox", operacao: "live_transcricao", modelo: "stt-rt-v6", quantidade: 60 }), p).usd).toBeCloseTo(0.12);
     // STT-3.7 com vozes e vocabulário: 0,28 por hora
     expect(custoDaLinha(linha({ provedor: "assemblyai", operacao: "transcricao", modelo: "assemblyai-stt-3-7", quantidade: 60 }), p)).toEqual({ api: "assembly_gravacao", usd: 0.28 });
     // 120 min ao vivo = 2 h a 0,45

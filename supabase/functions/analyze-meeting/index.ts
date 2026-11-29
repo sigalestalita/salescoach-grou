@@ -21,6 +21,7 @@ import {
 import { avisarFalhaDeConta, falhaDeConta, MSG_SEM_CREDITO } from "../_shared/assembly.ts";
 import { chamarIa, custoEstimado } from "../_shared/ia.ts";
 import { termosDaReuniao } from "../_shared/vocabulario.ts";
+import { falasDosTokens, juntarTrilhas, MODELO_SONIOX, rotulador, textoRotulado, transcreverSoniox } from "../_shared/soniox.ts";
 
 // Modelo da análise: "claude-sonnet-5-5" usa a API da Anthropic; um modelo
 // do gateway ("google/gemini-2.5-flash") segue pela Lovable. O de reserva
@@ -149,6 +150,20 @@ async function downloadFromGoogleDrive(fileId: string): Promise<Blob> {
 // AssemblyAI, com português) e o Universal-2 de reserva para o que ele não
 // cobre. O que rodou de fato vem em speech_model_used.
 const MODELOS_TRANSCRICAO = ["assemblyai-stt-3-7", "universal-2"];
+
+// Transcrição depois da reunião: Soniox quando há SONIOX_API_KEY (TRANSCRICAO=
+// "assemblyai" força a AssemblyAI), com a AssemblyAI de reserva.
+const SONIOX_KEY = Deno.env.get("SONIOX_API_KEY") ?? "";
+const TRANSCRICAO = (Deno.env.get("TRANSCRICAO") ?? "").toLowerCase();
+
+interface Transcrito {
+  text: string;
+  speakers: any[] | null;
+  segundos: number | null;
+  modelo: string;
+  provedor: string;
+  minutos: number | null;
+}
 
 async function transcribeWithAssemblyAI(audioUrl: string, termos: string[] = []): Promise<{ text: string; speakers: any[] | null; segundos: number | null; modelo: string }> {
   const apiKey = Deno.env.get("ASSEMBLYAI_API_KEY")!;
@@ -385,6 +400,7 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
   // Duração do áudio em segundos (AssemblyAI ou falas), para meetings.duration_seconds.
   let segundos: number | null = null;
   let modeloTranscricao: string | null = null;
+  let trilhas: Transcrito | null = null;
   let usouAoVivo = false;
 
   // Vocabulário para a transcrição: empresa, portfólio, tipos de oferta e as
@@ -408,15 +424,91 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
     }
   };
 
+  // Quem transcreveu e quantos minutos cobrou (as duas trilhas contam as duas).
+  let provedorTranscricao: string | null = null;
+  let minutosCobrados: number | null = null;
+
+  const assumir = (r: Transcrito) => {
+    transcript = r.text;
+    speakers = r.speakers;
+    segundos = r.segundos;
+    modeloTranscricao = r.modelo;
+    provedorTranscricao = r.provedor;
+    minutosCobrados = r.minutos;
+  };
+
+  // Uma gravação: Soniox (com a separação de vozes dela) e, se ela falhar, a
+  // AssemblyAI. Sem Soniox configurada, direto na AssemblyAI.
+  const transcrever = async (fonte: { url: string } | { blob: Blob; nome: string }): Promise<Transcrito> => {
+    const termos = await vocabulario();
+    if (SONIOX_KEY && TRANSCRICAO !== "assemblyai") {
+      try {
+        const { tokens, duracaoMs } = await transcreverSoniox(SONIOX_KEY, fonte, { diarizacao: true, termos });
+        const falas = falasDosTokens(tokens, rotulador(tokens, "Falante"));
+        if (falas.length) {
+          return {
+            text: textoRotulado(falas), speakers: falas, segundos: duracaoMs / 1000 || null,
+            modelo: MODELO_SONIOX, provedor: "soniox", minutos: Math.ceil(duracaoMs / 60000),
+          };
+        }
+        console.warn("analyze-meeting: Soniox sem falas; tentando a AssemblyAI");
+      } catch (e) {
+        console.error("analyze-meeting: Soniox falhou; tentando a AssemblyAI", e instanceof Error ? e.message : e);
+      }
+    }
+    if (!Deno.env.get("ASSEMBLYAI_API_KEY")) {
+      if ("blob" in fonte) {
+        return { text: await transcribeWithGroq(fonte.blob, fonte.nome), speakers: null, segundos: null, modelo: "whisper", provedor: "groq/openai", minutos: null };
+      }
+      throw new Error("Nenhum serviço de transcrição configurado (SONIOX_API_KEY ou ASSEMBLYAI_API_KEY).");
+    }
+    const url = "url" in fonte ? fonte.url : await uploadToAssemblyAI(fonte.blob);
+    const r = await transcribeWithAssemblyAI(url, termos);
+    return { ...r, provedor: "assemblyai", minutos: r.segundos ? Math.ceil(r.segundos / 60) : null };
+  };
+
+  // Gravação da extensão 1.15+: a trilha do vendedor (microfone) e a da
+  // chamada (cliente) vêm separadas. Cada uma é transcrita sozinha e as falas
+  // se juntam pelo horário, já com quem disse. Só com a Soniox; sem ela, ou
+  // se der errado, vale a gravação misturada.
+  const transcreverTrilhas = async (): Promise<Transcrito | null> => {
+    if (!SONIOX_KEY || TRANSCRICAO === "assemblyai" || !meeting.faixa_vendedor_url || !meeting.faixa_cliente_url) return null;
+    try {
+      const assinar = async (caminho: string) => {
+        const { data, error } = await supabase.storage.from("meeting-files").createSignedUrl(caminho, 6 * 3600);
+        if (error || !data?.signedUrl) throw new Error(`link da trilha: ${error?.message ?? "sem URL"}`);
+        return data.signedUrl;
+      };
+      const termos = await vocabulario();
+      const [urlV, urlC] = await Promise.all([assinar(meeting.faixa_vendedor_url), assinar(meeting.faixa_cliente_url)]);
+      const [v, c] = await Promise.all([
+        transcreverSoniox(SONIOX_KEY, { url: urlV }, { diarizacao: false, termos }),
+        transcreverSoniox(SONIOX_KEY, { url: urlC }, { diarizacao: true, termos }),
+      ]);
+      const falas = juntarTrilhas(
+        falasDosTokens(v.tokens, () => "Vendedor"),
+        falasDosTokens(c.tokens, rotulador(c.tokens, "Cliente")),
+      );
+      if (!falas.length) return null;
+      const ms = Math.max(v.duracaoMs, c.duracaoMs);
+      return {
+        text: textoRotulado(falas), speakers: falas, segundos: ms / 1000 || null, modelo: MODELO_SONIOX, provedor: "soniox",
+        minutos: Math.ceil(v.duracaoMs / 60000) + Math.ceil(c.duracaoMs / 60000),
+      };
+    } catch (e) {
+      console.error("analyze-meeting: trilhas separadas falharam; usando a gravação", e instanceof Error ? e.message : e);
+      return null;
+    }
+  };
+
   try {
     if (manualTranscript && manualTranscript.trim().length > 0) {
       transcript = manualTranscript.trim();
     } else if (meeting.youtube_url) {
       await supabase.from("meetings").update({ status: "baixando" }).eq("id", meetingId);
 
-      const assemblyKey = Deno.env.get("ASSEMBLYAI_API_KEY");
-      if (!assemblyKey) {
-        throw new Error("ASSEMBLYAI_API_KEY não configurada. Necessária para transcrever arquivos externos.");
+      if (!SONIOX_KEY && !Deno.env.get("ASSEMBLYAI_API_KEY")) {
+        throw new Error("Nenhum serviço de transcrição configurado (SONIOX_API_KEY ou ASSEMBLYAI_API_KEY).");
       }
 
       // Reconhece o link (Drive em qualquer formato, Dropbox, OneDrive...) e
@@ -430,11 +522,11 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
       else throw new LinkError(linkKindError(link) ?? MSG_LINK.pagina);
       await supabase.from("meetings").update({ status: "transcrevendo" }).eq("id", meetingId);
 
-      const result = await transcribeWithAssemblyAI(assemblyAudioUrl, await vocabulario());
-      transcript = result.text;
-      speakers = result.speakers;
-      segundos = result.segundos;
-      modeloTranscricao = result.modelo;
+      assumir(await transcrever({ url: assemblyAudioUrl }));
+    } else if (meeting.file_url && (trilhas ??= await transcreverTrilhas())) {
+      // As duas trilhas da extensão já deram a transcrição com quem falou.
+      await supabase.from("meetings").update({ status: "transcrevendo" }).eq("id", meetingId);
+      assumir(trilhas);
     } else if (meeting.file_url && await arquivoGrande(supabase, meeting.file_url)) {
       // Vídeo longo: baixar aqui estoura a memória da função. A AssemblyAI
       // baixa direto do Storage por um link assinado (como no Google Drive).
@@ -446,11 +538,7 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
         await supabase.from("meetings").update({ status: "erro", error_message: GRAVACAO_CORROMPIDA }).eq("id", meetingId);
         return;
       }
-      const result = await transcribeWithAssemblyAI(assinado.signedUrl, await vocabulario());
-      transcript = result.text;
-      speakers = result.speakers;
-      segundos = result.segundos;
-      modeloTranscricao = result.modelo;
+      assumir(await transcrever({ url: assinado.signedUrl }));
     } else if (meeting.file_url) {
       await supabase.from("meetings").update({ status: "baixando" }).eq("id", meetingId);
 
@@ -478,18 +566,7 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
 
       await supabase.from("meetings").update({ status: "transcrevendo" }).eq("id", meetingId);
 
-      const assemblyKey = Deno.env.get("ASSEMBLYAI_API_KEY");
-      if (assemblyKey) {
-        const uploadUrl = await uploadToAssemblyAI(audio);
-        const result = await transcribeWithAssemblyAI(uploadUrl, await vocabulario());
-        transcript = result.text;
-        speakers = result.speakers;
-        segundos = result.segundos;
-        modeloTranscricao = result.modelo;
-      } else {
-        const fileName = meeting.file_url.split("/").pop() || "audio.mp3";
-        transcript = await transcribeWithGroq(audio, fileName);
-      }
+      assumir(await transcrever({ blob: audio, nome: meeting.file_url.split("/").pop() || "audio.webm" }));
 
       await logUsage(supabase, {
         orgId,
@@ -530,9 +607,9 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
         userId: meeting.seller_id,
         meetingId,
         operation: "transcricao",
-        provider: Deno.env.get("ASSEMBLYAI_API_KEY") ? "assemblyai" : "groq/openai",
-        model: Deno.env.get("ASSEMBLYAI_API_KEY") ? (modeloTranscricao ?? MODELOS_TRANSCRICAO[0]) : "whisper",
-        quantity: duracao ? Math.ceil(duracao / 60) : 0,
+        provider: provedorTranscricao ?? (Deno.env.get("ASSEMBLYAI_API_KEY") ? "assemblyai" : "groq/openai"),
+        model: modeloTranscricao ?? (Deno.env.get("ASSEMBLYAI_API_KEY") ? MODELOS_TRANSCRICAO[0] : "whisper"),
+        quantity: minutosCobrados ?? (duracao ? Math.ceil(duracao / 60) : 0),
         unit: "minutos",
       });
     }
