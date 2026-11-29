@@ -5,7 +5,9 @@ import { useHub } from "@/components/hub/HubContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBranding } from "@/contexts/BrandingContext";
 import { Button } from "@/components/ui/button";
-import { Eye, CircleHelp, Pencil, Puzzle, X } from "lucide-react";
+import { Eye, CircleHelp, Palette, Pencil, Puzzle, X } from "lucide-react";
+import { trocarVisual, useVisual } from "@/lib/visual";
+import { usePlatformAdmin } from "@/hooks/usePlatformAdmin";
 import { DemoBanner, DemoEndedScreen, isDemoOver, useDemoEndsAt } from "@/components/AccountNotices";
 import { exitSupport } from "@/lib/support";
 import { NovidadesPopup } from "@/components/NovidadesPopup";
@@ -43,7 +45,8 @@ export function AppLayout({ children }: AppLayoutProps) {
       <HelpHub>
         <div className="flex min-h-screen w-full">
           <AppSidebar />
-          <div className="flex min-w-0 flex-1 flex-col">
+          {/* Visual novo: o menu fica no fundo cinza e o conteúdo num painel branco (variante "inset"). */}
+          <div className="flex min-w-0 flex-1 flex-col peer-data-[variant=inset]:min-h-[calc(100svh-theme(spacing.4))] peer-data-[variant=inset]:bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[state=collapsed]:peer-data-[variant=inset]:ml-2 md:peer-data-[variant=inset]:rounded-2xl md:peer-data-[variant=inset]:border">
             {support && <SupportBanner orgName={support.orgName} until={support.until} canEdit={support.canEdit} />}
             {demoEndsAt && <DemoBanner endsAt={demoEndsAt} />}
             {extensaoVelha && <ExtensaoDesatualizadaBanner {...extensaoVelha} />}
@@ -61,6 +64,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                 )}
               </div>
               <div className="flex items-center gap-3">
+                <VisualButton />
                 <HelpButton />
                 {role && (
                   <span className="rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-secondary-foreground">
@@ -158,6 +162,29 @@ function ExtensaoDesatualizadaBanner({ instalada, atual }: { instalada: string; 
         <X className="h-4 w-4" />
       </button>
     </div>
+  );
+}
+
+/**
+ * Liga e desliga o visual novo (em teste). Aparece para o operador da
+ * plataforma e para quem já está no visual novo (para poder voltar).
+ */
+function VisualButton() {
+  const visual = useVisual();
+  const { isPlatformAdmin } = usePlatformAdmin();
+  if (visual !== "minimal" && !isPlatformAdmin) return null;
+  const novo = visual === "minimal";
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => trocarVisual(novo ? "classico" : "minimal")}
+      title={novo ? "Voltar ao visual atual" : "Testar o visual novo"}
+      className="h-8 gap-1.5 rounded-full px-2.5 text-muted-foreground hover:text-foreground"
+    >
+      <Palette className="h-4 w-4" />
+      <span className="hidden sm:inline">{novo ? "Visual atual" : "Visual novo"}</span>
+    </Button>
   );
 }
 
