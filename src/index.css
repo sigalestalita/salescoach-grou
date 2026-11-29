@@ -698,6 +698,21 @@ html.visual-minimal .bg-card, html.visual-minimal .glass-card {
   box-shadow: inset 0 1px 1px var(--vg-edge-light), inset 0 -1px 1px var(--vg-edge-shade), 0 6px 18px rgb(var(--vg-sombra) / 9%);
 }
 html.visual-minimal .rounded-lg.bg-card, html.visual-minimal .rounded-xl.bg-card { border-radius: 20px; }
+
+/* Cartões de cor cheia (temperatura, score, talk ratio da reunião): o vidro
+ * branco acima apagava o fundo e o texto branco sumia. Voltam os degradês. */
+html.visual-minimal .bg-card:is([class*="tone-"], .bg-brand-gradient) {
+  color: #fff;
+  border-color: rgb(255 255 255 / 20%);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 28%), 0 8px 22px rgb(var(--vg-sombra) / 22%);
+}
+html.visual-minimal .bg-card:is([class*="tone-"], .bg-brand-gradient) :is(.text-muted-foreground, .text-primary, .text-card-foreground) { color: rgb(255 255 255 / 85%); }
+html.visual-minimal .bg-card:is(.tone-navy, .tone-blue, .bg-brand-gradient) { background: radial-gradient(ellipse at 5% -20%, #2f6fd6, transparent 66%), linear-gradient(145deg, #15498d, #071a34); }
+html.visual-minimal .bg-card.tone-teal  { background: linear-gradient(135deg, #0b6e62 0%, #17a398 100%); }
+html.visual-minimal .bg-card.tone-coral { background: linear-gradient(135deg, #b8362e 0%, #f0793f 100%); }
+html.visual-minimal .bg-card.tone-amber { background: linear-gradient(135deg, #a65a00 0%, #e8a03a 100%); }
+html.visual-minimal .bg-card.tone-sky   { background: linear-gradient(135deg, #0b5c8e 0%, #3fa9e0 100%); }
+html.visual-minimal .bg-card.tone-slate { background: linear-gradient(135deg, #3b4a60 0%, #6b7a93 100%); }
 html.visual-minimal .card-hover-glow:hover { transform: translateY(-1px); box-shadow: inset 0 1px 1px var(--vg-edge-light), inset 0 -1px 1px var(--vg-edge-shade), 0 12px 28px rgb(var(--vg-sombra) / 16%); }
 html.visual-minimal .bg-muted, html.visual-minimal .bg-secondary { background-color: var(--vg-inner); }
 
