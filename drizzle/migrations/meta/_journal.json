@@ -260,6 +260,13 @@
       "when": 1795841511469,
       "tag": "0036_custos_duracao_robos",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795926589493,
+      "tag": "0037_trilhas_separadas",
+      "breakpoints": true
     }
   ]
 }

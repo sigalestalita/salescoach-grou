@@ -1169,6 +1169,8 @@ export type Database = {
           duration_seconds: number | null
           error_message: string | null
           extensao_versao: string | null
+          faixa_cliente_url: string | null
+          faixa_vendedor_url: string | null
           file_type: string | null
           file_url: string | null
           gravou_tela: boolean | null
@@ -1207,6 +1209,8 @@ export type Database = {
           duration_seconds?: number | null
           error_message?: string | null
           extensao_versao?: string | null
+          faixa_cliente_url?: string | null
+          faixa_vendedor_url?: string | null
           file_type?: string | null
           file_url?: string | null
           gravou_tela?: boolean | null
@@ -1245,6 +1249,8 @@ export type Database = {
           duration_seconds?: number | null
           error_message?: string | null
           extensao_versao?: string | null
+          faixa_cliente_url?: string | null
+          faixa_vendedor_url?: string | null
           file_type?: string | null
           file_url?: string | null
           gravou_tela?: boolean | null
