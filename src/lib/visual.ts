@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Visual da interface. "minimal" é o visual novo, em teste: vidro quente sobre
- * uma foto, fonte Manrope, menus flutuantes (src/components/ShellVidro.tsx). Fica guardado
+ * Visual da interface. "minimal" é o visual novo, em teste: vidro nas cores do
+ * Sales Coach, fonte Manrope, menus flutuantes (src/components/ShellVidro.tsx). Fica guardado
  * no navegador de cada pessoa; ?visual=minimal ou ?visual=classico no endereço
  * liga ou desliga (dá para mandar o link para alguém testar).
  */
