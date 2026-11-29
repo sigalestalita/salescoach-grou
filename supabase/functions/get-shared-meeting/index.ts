@@ -65,8 +65,9 @@ Deno.serve(async (req) => {
 
     const [{ data: analysis }, { data: transcription }, { data: highlights }, { data: seller }, { data: branding }] =
       await Promise.all([
-        admin.from("analysis_results").select("*").eq("meeting_id", meeting.id).maybeSingle(),
-        admin.from("transcriptions").select("*").eq("meeting_id", meeting.id).maybeSingle(),
+        // A mais recente, mesmo que uma reanálise antiga tenha deixado duas.
+        admin.from("analysis_results").select("*").eq("meeting_id", meeting.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        admin.from("transcriptions").select("*").eq("meeting_id", meeting.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
         admin.from("highlights").select("*").eq("meeting_id", meeting.id).order("timestamp_start", { ascending: true }),
         admin.from("profiles").select("full_name").eq("user_id", meeting.seller_id).maybeSingle(),
         admin.from("organization_branding").select("product_name, logo_url, primary_hsl, primary_fg_hsl, accent_hsl, sidebar_hsl")
