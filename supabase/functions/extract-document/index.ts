@@ -1,5 +1,6 @@
 import { json, preflight } from "../_shared/cors.ts";
 import { assertQuota, getCaller, HttpError, logUsage } from "../_shared/tenant.ts";
+import { DocumentSizeError, MAX_BINARY_AI_FILE_SIZE, validateDocumentSize } from "../_shared/documentLimits.ts";
 
 // ── Helpers ──
 
@@ -134,9 +135,6 @@ function uint8ToBase64(bytes: Uint8Array): string {
   return btoa(parts.join(""));
 }
 
-const MAX_BINARY_AI_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
-const MAX_PDF_FILE_SIZE = 50 * 1024 * 1024; // 50 MB
-
 async function extractTextFromPdf(fileData: Blob): Promise<string> {
   const { extractText, getDocumentProxy } = await import("https://esm.sh/unpdf@1.4.0");
   const arrayBuffer = await fileData.arrayBuffer();
@@ -165,6 +163,7 @@ async function extractFromFile(
   lovableKey: string
 ): Promise<string> {
   const lowerName = fileName.toLowerCase();
+  validateDocumentSize(fileName, fileData.size);
 
   // Plain text / CSV → read directly
   if (lowerName.endsWith(".txt") || lowerName.endsWith(".csv")) {
@@ -180,10 +179,6 @@ async function extractFromFile(
 
   // PDF → extract text directly to avoid large base64 payloads
   if (lowerName.endsWith(".pdf")) {
-    if (fileData.size > MAX_PDF_FILE_SIZE) {
-      throw new Error(`PDF muito grande (${Math.round(fileData.size / 1024 / 1024)}MB). Limite: 50MB.`);
-    }
-
     try {
       const pdfText = await extractTextFromPdf(fileData);
       if (pdfText.length >= 100) {
@@ -342,6 +337,9 @@ Deno.serve(async (req) => {
 
     return json(req, { success: true, chars: extractedText.length });
   } catch (error) {
+    if (error instanceof DocumentSizeError) {
+      return json(req, { error: error.message, code: error.code }, error.status);
+    }
     if (error instanceof HttpError) {
       return json(req, { error: error.message, code: error.code }, error.status);
     }

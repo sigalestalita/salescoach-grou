@@ -12,3 +12,8 @@
 - [x] Aplicar e verificar 20261102090000_versao_extensao.sql com permissões de acesso.
 - [x] Publicar platform-orgs.
 - [x] Conferir segurança e solicitar publicação do app.
+
+# Extração de documentos
+- [x] Tratar documentos acima do limite sem erro interno e validar antes do envio.
+- [x] Mostrar a causa de falha na extração automática e no treinamento em lote.
+- [x] Testar a validação e publicar extract-document.

@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { Tables } from "@/integrations/supabase/types";
 import { DocViewer } from "@/components/knowledge/DocViewer";
+import { extractKnowledgeDocument, validateDocumentSize } from "@/lib/knowledgeExtraction";
 
 type KnowledgeDoc = Tables<"knowledge_documents">;
 type KnowledgeItem = Tables<"knowledge_items">;
@@ -84,6 +85,7 @@ const Conhecimento = () => {
   const [sourceTab, setSourceTab] = useState("file");
   const [newDoc, setNewDoc] = useState({ title: "", category: "", area: "ambos", link_url: "", text_content: "" });
   const [docFile, setDocFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [newItem, setNewItem] = useState({ name: "", item_type: "produto" as string, description: "", category: "" });
 
   useEffect(() => {
@@ -102,6 +104,7 @@ const Conhecimento = () => {
   const resetDocForm = () => {
     setNewDoc({ title: "", category: "", area: "ambos", link_url: "", text_content: "" });
     setDocFile(null);
+    setFileError(null);
     setSourceTab("file");
   };
 
@@ -116,6 +119,7 @@ const Conhecimento = () => {
       let extractedContent: string | null = null;
 
       if (sourceTab === "file" && docFile) {
+        validateDocumentSize(docFile.name, docFile.size);
         const sanitizedName = docFile.name
           .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
           .replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -168,16 +172,11 @@ const Conhecimento = () => {
       // Trigger automatic content extraction for files and links
       if (insertData && (sourceTab === "file" || sourceTab === "link")) {
         toast({ title: "Extraindo conteúdo...", description: "O conteúdo está sendo extraído e analisado automaticamente." });
-        supabase.functions.invoke("extract-document", {
-          body: { documentId: insertData.id },
-        }).then(({ error: extractError }) => {
-          if (extractError) {
-            console.error("Extraction error:", extractError);
-            toast({ title: "Aviso", description: "Não foi possível extrair o conteúdo automaticamente.", variant: "destructive" });
-          } else {
-            toast({ title: "Conteúdo extraído!", description: "O conteúdo foi extraído e salvo com sucesso." });
-            fetchData();
-          }
+        extractKnowledgeDocument(insertData.id).then(() => {
+          toast({ title: "Conteúdo extraído!", description: "O conteúdo foi extraído e salvo com sucesso." });
+          fetchData();
+        }).catch((error: unknown) => {
+          toast({ title: "Documento salvo, mas não processado", description: error instanceof Error ? error.message : "Não foi possível extrair o conteúdo automaticamente.", variant: "destructive" });
         });
       }
     } catch (error: any) {
@@ -276,20 +275,15 @@ const Conhecimento = () => {
 
       let successCount = 0;
       let errorCount = 0;
+      let firstError = "";
 
       for (const doc of pendingDocs) {
         try {
-          const { error } = await supabase.functions.invoke("extract-document", {
-            body: { documentId: doc.id },
-          });
-          if (error) {
-            errorCount++;
-            console.error(`Failed to extract doc ${doc.id}:`, error);
-          } else {
-            successCount++;
-          }
-        } catch {
+          await extractKnowledgeDocument(doc.id);
+          successCount++;
+        } catch (error: unknown) {
           errorCount++;
+          if (!firstError) firstError = `${doc.title}: ${error instanceof Error ? error.message : "Falha na extração."}`;
         }
       }
 
@@ -298,7 +292,7 @@ const Conhecimento = () => {
       if (errorCount === 0) {
         toast({ title: "IA treinada com sucesso! 🎉", description: `${successCount} documento(s) processado(s). A IA usará esse conhecimento nas próximas análises.` });
       } else {
-        toast({ title: "Treinamento parcial", description: `${successCount} extraído(s), ${errorCount} com erro.`, variant: "destructive" });
+        toast({ title: "Treinamento parcial", description: `${successCount} extraído(s), ${errorCount} com erro. ${firstError}`, variant: "destructive" });
       }
     } catch (error: any) {
       toast({ title: "Erro no treinamento", description: error.message, variant: "destructive" });
@@ -414,10 +408,22 @@ const Conhecimento = () => {
                           <Input
                             type="file"
                             accept=".pdf,.doc,.docx,.txt,.csv,.xls,.xlsx"
-                            onChange={(e) => setDocFile(e.target.files?.[0] || null)}
+                            aria-label="Arquivo do documento"
+                            aria-invalid={!!fileError}
+                            aria-describedby={fileError ? "document-file-error" : undefined}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0] || null;
+                              setDocFile(file);
+                              setFileError(null);
+                              if (file) {
+                                try { validateDocumentSize(file.name, file.size); }
+                                catch (error: unknown) { setFileError(error instanceof Error ? error.message : "Arquivo inválido."); }
+                              }
+                            }}
                             className="mx-auto"
                           />
                           <p className="text-xs text-muted-foreground mt-2">PDF, DOC, DOCX, TXT, CSV, XLS, XLSX</p>
+                          {fileError && <p id="document-file-error" role="alert" className="text-sm text-destructive mt-2">{fileError}</p>}
                         </div>
                       </TabsContent>
                       <TabsContent value="link">
@@ -444,7 +450,7 @@ const Conhecimento = () => {
                     </Tabs>
                   </div>
 
-                  <Button type="submit" className="w-full" disabled={uploading}>
+                  <Button type="submit" className="w-full" disabled={uploading || (sourceTab === "file" && (!docFile || !!fileError))}>
                     {uploading ? "Salvando..." : "Salvar Documento"}
                   </Button>
                 </form>
