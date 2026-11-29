@@ -18,7 +18,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Building2, Copy, Plus, RefreshCw, LogOut, Check, Plug, Eye, Pencil, MoreHorizontal, Clock, KeyRound, Mail } from "lucide-react";
+import { Activity, Building2, Copy, DollarSign, Megaphone, Plus, RefreshCw, LogOut, Check, Plug, Eye, Pencil, MoreHorizontal, Clock, KeyRound, Mail } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useSearchParams } from "react-router-dom";
 import { enterSupport } from "@/lib/support";
 import { Novidades } from "@/components/plataforma/Novidades";
 import { Atividade } from "@/components/plataforma/Atividade";
@@ -199,8 +201,19 @@ const slugify = (value: string) =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 40);
 
+const ABAS = ["empresas", "atividade", "custos", "crm", "novidades"] as const;
+type Aba = (typeof ABAS)[number];
+
 const Plataforma = () => {
   const { signOut } = useAuth();
+  // A aba fica no endereço (?aba=custos): dá para mandar o link direto e voltar nela.
+  const [params, setParams] = useSearchParams();
+  const aba: Aba = (ABAS as readonly string[]).includes(params.get("aba") ?? "") ? (params.get("aba") as Aba) : "empresas";
+  const trocarAba = (v: string) => {
+    const p = new URLSearchParams(params);
+    if (v === "empresas") p.delete("aba"); else p.set("aba", v);
+    setParams(p, { replace: true });
+  };
   const { branding } = useBranding();
   const { toast } = useToast();
 
@@ -538,371 +551,399 @@ const Plataforma = () => {
       </header>
 
       <main className="mx-auto max-w-[1400px] space-y-6 px-6 py-8">
-        {access && (
-          <Card className="border-primary/40">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <KeyRound className="h-5 w-5" />
-                {access.created ? "Acesso criado" : "Senha nova gerada"} para {access.orgName}
-              </CardTitle>
-              <CardDescription>
-                Envie estes dados para <strong>{access.email}</strong>. A senha é provisória: no primeiro acesso a pessoa
-                cria a própria. Ela só aparece agora; se perder, gere outra em "Acesso do admin".
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <dl className="grid gap-x-4 gap-y-1 rounded-md border border-border bg-muted/40 p-3 text-sm sm:grid-cols-[auto_1fr]">
-                <dt className="text-muted-foreground">Endereço</dt><dd className="break-all font-mono text-xs leading-5">{loginUrl}</dd>
-                <dt className="text-muted-foreground">E-mail</dt><dd className="break-all font-mono text-xs leading-5">{access.email}</dd>
-                <dt className="text-muted-foreground">Senha provisória</dt><dd className="font-mono text-sm font-semibold">{access.password}</dd>
-              </dl>
-              <div className="flex gap-2">
-                <Button onClick={() => copyText(accessText)} size="sm">
-                  {copied ? <Check className="mr-1 h-4 w-4" /> : <Copy className="mr-1 h-4 w-4" />}
-                  {copied ? "Copiado" : "Copiar mensagem"}
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setAccess(null)}>Fechar</Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+        <Tabs value={aba} onValueChange={trocarAba} className="space-y-6">
+          <div className="-mx-6 overflow-x-auto px-6">
+            <TabsList className="h-auto w-max">
+              <TabsTrigger value="empresas" className="gap-1.5"><Building2 className="h-4 w-4" /> Empresas{orgs.length ? <span className="text-xs text-muted-foreground">({orgs.length})</span> : null}</TabsTrigger>
+              <TabsTrigger value="atividade" className="gap-1.5"><Activity className="h-4 w-4" /> Atividade</TabsTrigger>
+              <TabsTrigger value="custos" className="gap-1.5"><DollarSign className="h-4 w-4" /> Custos de API</TabsTrigger>
+              <TabsTrigger value="crm" className="gap-1.5"><Plug className="h-4 w-4" /> Integrações com CRM</TabsTrigger>
+              <TabsTrigger value="novidades" className="gap-1.5"><Megaphone className="h-4 w-4" /> Novidades e e-mail</TabsTrigger>
+            </TabsList>
+          </div>
 
-        {invite && (
-          <Card className="border-primary/40">
-            <CardHeader>
-              <CardTitle className="text-lg">Convite gerado para {invite.orgName}</CardTitle>
-              <CardDescription>
-                Envie este link para <strong>{invite.email}</strong>. Ao aceitar, a pessoa entra como administradora da empresa
-                e configura marca e metodologia em Configurações. Válido até {new Date(invite.expiresAt).toLocaleDateString("pt-BR")}.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="rounded-md border border-border bg-muted/40 p-3">
-                <p className="break-all font-mono text-xs">{inviteUrl}</p>
-              </div>
-              {invite.welcomeTo ? (
-                <p className="flex items-center gap-2 text-sm text-success"><Mail className="h-4 w-4" /> E-mail de boas-vindas enviado para {invite.welcomeTo}, com cópia para o comercial.</p>
-              ) : invite.welcomeError ? (
-                <div className="flex flex-wrap items-center gap-2 text-sm text-destructive">
-                  <span>O e-mail de boas-vindas não saiu: {invite.welcomeError}</span>
-                  <Button size="sm" variant="outline" disabled={busy === invite.orgId} onClick={() => sendWelcomeTo(invite.orgId, invite.email, null, true)}>
-                    Tentar de novo
-                  </Button>
-                </div>
-              ) : null}
-              <div className="flex gap-2">
-                <Button onClick={copyInvite} size="sm">
-                  {copied ? <Check className="mr-1 h-4 w-4" /> : <Copy className="mr-1 h-4 w-4" />}
-                  {copied ? "Copiado" : "Copiar link"}
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setInvite(null)}>Fechar</Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+          <TabsContent value="empresas" className="mt-0 space-y-6">
+            {access && (
+              <Card className="border-primary/40">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <KeyRound className="h-5 w-5" />
+                    {access.created ? "Acesso criado" : "Senha nova gerada"} para {access.orgName}
+                  </CardTitle>
+                  <CardDescription>
+                    Envie estes dados para <strong>{access.email}</strong>. A senha é provisória: no primeiro acesso a pessoa
+                    cria a própria. Ela só aparece agora; se perder, gere outra em "Acesso do admin".
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <dl className="grid gap-x-4 gap-y-1 rounded-md border border-border bg-muted/40 p-3 text-sm sm:grid-cols-[auto_1fr]">
+                    <dt className="text-muted-foreground">Endereço</dt><dd className="break-all font-mono text-xs leading-5">{loginUrl}</dd>
+                    <dt className="text-muted-foreground">E-mail</dt><dd className="break-all font-mono text-xs leading-5">{access.email}</dd>
+                    <dt className="text-muted-foreground">Senha provisória</dt><dd className="font-mono text-sm font-semibold">{access.password}</dd>
+                  </dl>
+                  <div className="flex gap-2">
+                    <Button onClick={() => copyText(accessText)} size="sm">
+                      {copied ? <Check className="mr-1 h-4 w-4" /> : <Copy className="mr-1 h-4 w-4" />}
+                      {copied ? "Copiado" : "Copiar mensagem"}
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setAccess(null)}>Fechar</Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
-        <Card>
-          <CardHeader className="flex flex-row items-start justify-between gap-4">
-            <div>
-              <CardTitle className="text-lg">Empresas</CardTitle>
-              <CardDescription>
-                Cada empresa nasce com metodologia BANT, cor padrão e tipos de reunião genéricos. Nada de outro cliente é herdado.
-              </CardDescription>
-            </div>
-            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-              <DialogTrigger asChild>
-                <Button size="sm">
-                  <Plus className="mr-1 h-4 w-4" />
-                  Nova empresa
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Nova empresa cliente</DialogTitle>
-                  <DialogDescription>Cria a organização e, se informar um e-mail, o acesso do primeiro administrador.</DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4 py-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="org-name">Nome da empresa</Label>
-                    <Input id="org-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Empresa Exemplo" />
+            {invite && (
+              <Card className="border-primary/40">
+                <CardHeader>
+                  <CardTitle className="text-lg">Convite gerado para {invite.orgName}</CardTitle>
+                  <CardDescription>
+                    Envie este link para <strong>{invite.email}</strong>. Ao aceitar, a pessoa entra como administradora da empresa
+                    e configura marca e metodologia em Configurações. Válido até {new Date(invite.expiresAt).toLocaleDateString("pt-BR")}.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="rounded-md border border-border bg-muted/40 p-3">
+                    <p className="break-all font-mono text-xs">{inviteUrl}</p>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="org-slug">Subdomínio</Label>
-                    <Input
-                      id="org-slug"
-                      value={slug}
-                      onChange={(e) => { setSlugTouched(true); setSlug(slugify(e.target.value)); }}
-                      placeholder="empresa-exemplo"
-                      className="font-mono"
-                    />
-                    <p className="text-xs text-muted-foreground">Identifica a marca antes do login em <code>{slug || "subdominio"}.seudominio.com</code>.</p>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="org-product">Nome do produto para essa empresa</Label>
-                    <Input id="org-product" value={productName} onChange={(e) => setProductName(e.target.value)} placeholder={branding.product_name} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="org-plan">Plano</Label>
-                    <Select value={planKey} onValueChange={setPlanKey}>
-                      <SelectTrigger id="org-plan"><SelectValue placeholder="Sem plano (sem limites)" /></SelectTrigger>
-                      <SelectContent>
-                        {plans.map((p) => (
-                          <SelectItem key={p.key} value={p.key}>
-                            {p.name}{Object.keys(p.limits ?? {}).length === 0 ? " · sem limites" : ""}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="org-demo">Demonstração (dias)</Label>
-                    <Input id="org-demo" type="number" min={0} max={365} value={demoDays} onChange={(e) => setDemoDays(e.target.value)} className="w-28" />
-                    <p className="text-xs text-muted-foreground">
-                      {Number(demoDays) > 0
-                        ? `A conta funciona até ${new Date(Date.now() + Number(demoDays) * DAY).toLocaleDateString("pt-BR")} e mostra quantos dias faltam. Depois, fica bloqueada até você liberar.`
-                        : "Deixe 0 para uma empresa cliente, sem prazo."}
-                    </p>
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="org-admin-name">Nome do administrador</Label>
-                      <Input id="org-admin-name" value={adminName} onChange={(e) => setAdminName(e.target.value)} placeholder="Maria Souza" />
+                  {invite.welcomeTo ? (
+                    <p className="flex items-center gap-2 text-sm text-success"><Mail className="h-4 w-4" /> E-mail de boas-vindas enviado para {invite.welcomeTo}, com cópia para o comercial.</p>
+                  ) : invite.welcomeError ? (
+                    <div className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+                      <span>O e-mail de boas-vindas não saiu: {invite.welcomeError}</span>
+                      <Button size="sm" variant="outline" disabled={busy === invite.orgId} onClick={() => sendWelcomeTo(invite.orgId, invite.email, null, true)}>
+                        Tentar de novo
+                      </Button>
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="org-admin">E-mail do administrador</Label>
-                      <Input id="org-admin" type="email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} placeholder="admin@empresa.com" />
-                    </div>
+                  ) : null}
+                  <div className="flex gap-2">
+                    <Button onClick={copyInvite} size="sm">
+                      {copied ? <Check className="mr-1 h-4 w-4" /> : <Copy className="mr-1 h-4 w-4" />}
+                      {copied ? "Copiado" : "Copiar link"}
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setInvite(null)}>Fechar</Button>
                   </div>
-                  {adminEmail.trim() && (
-                    <RadioGroup value={accessMode} onValueChange={(v) => setAccessMode(v as "senha" | "convite")} className="gap-2">
-                      <label className="flex items-start gap-2 text-sm">
-                        <RadioGroupItem value="senha" id="acc-senha" className="mt-0.5" />
-                        <span><strong>Gerar senha agora.</strong> Você recebe e-mail e senha provisória para enviar. A pessoa troca a senha no primeiro acesso.</span>
-                      </label>
-                      <label className="flex items-start gap-2 text-sm">
-                        <RadioGroupItem value="convite" id="acc-convite" className="mt-0.5" />
-                        <span><strong>Enviar link de convite.</strong> A pessoa cria a conta e a senha pelo link.</span>
-                      </label>
-                    </RadioGroup>
-                  )}
-                  {adminEmail.trim() && accessMode === "convite" && (
-                    <label className="flex items-start gap-2 rounded-md bg-muted/50 p-3 text-sm">
-                      <Checkbox checked={sendWelcome} onCheckedChange={(c) => setSendWelcome(c === true)} className="mt-0.5" />
-                      <span>
-                        <strong>Enviar e-mail de boas-vindas</strong> para {adminEmail.trim()}, com o convite, o prazo da demonstração e os
-                        primeiros passos. O comercial recebe cópia.
-                      </span>
-                    </label>
-                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            <Card>
+              <CardHeader className="flex flex-row items-start justify-between gap-4">
+                <div>
+                  <CardTitle className="text-lg">Empresas</CardTitle>
+                  <CardDescription>
+                    Cada empresa nasce com metodologia BANT, cor padrão e tipos de reunião genéricos. Nada de outro cliente é herdado.
+                  </CardDescription>
                 </div>
-                <DialogFooter>
-                  <Button onClick={handleCreate} disabled={creating}>
-                    {creating ? "Criando..." : "Criar empresa"}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          </CardHeader>
-          <CardContent>
-            {loading && orgs.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">Carregando...</p>
-            ) : orgs.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma empresa ainda.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Empresa</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Demonstração</TableHead>
-                      <TableHead>Plano</TableHead>
-                      <TableHead>CRM</TableHead>
-                      <TableHead>Acesso</TableHead>
-                      <TableHead className="text-right">Reuniões</TableHead>
-                      <TableHead>Consumo no ciclo</TableHead>
-                      <TableHead className="text-right">Ações</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {orgs.map((org) => {
-                      const st = STATUS_LABELS[org.status] ?? { label: org.status, variant: "outline" as const };
-                      const isBusy = busy === org.id;
-                      const suspended = org.status === "suspended" || org.status === "canceled";
-                      const demo = demoLabel(org.demo_ends_at);
-                      return (
-                        <TableRow key={org.id}>
-                          <TableCell>
-                            <div className="whitespace-nowrap font-medium">{org.name}</div>
-                            <div className="font-mono text-xs text-muted-foreground">{org.custom_domain ?? org.slug}</div>
-                          </TableCell>
-                          <TableCell><Badge variant={st.variant}>{st.label}</Badge></TableCell>
-                          <TableCell>
-                            {demo ? (
-                              <button type="button" onClick={() => { setDemoOrg(org); setDemoInput("7"); }}
-                                className={`whitespace-nowrap text-xs underline-offset-2 hover:underline ${
-                                  demo.tone === "over" ? "font-medium text-destructive" : demo.tone === "warn" ? "font-medium text-orange-600" : "text-muted-foreground"
-                                }`}>
-                                {demo.text}
-                              </button>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">—</span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <Select
-                              value={org.subscription?.plans?.key ?? ""}
-                              onValueChange={(key) => setPlan(org, key)}
-                              disabled={isBusy}
-                            >
-                              <SelectTrigger className="h-8 w-[130px] text-xs">
-                                <SelectValue placeholder="Sem plano" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {plans.map((p) => (
-                                  <SelectItem key={p.key} value={p.key}>{p.name}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </TableCell>
-                          <TableCell>{crmBadge(org)}</TableCell>
-                          <TableCell>
-                            {(() => {
-                              const a = acessoResumo(org);
-                              return (
-                                <button type="button" onClick={() => setPeopleOrg(org)} className="max-w-[170px] text-left text-xs underline-offset-2 hover:underline" title="Ver quem entrou">
-                                  <span className="block tabular-nums">{org.users ?? 0} usuário{org.users === 1 ? "" : "s"}</span>
-                                  {a && <span className={`block font-medium ${TONE_CLASS[a.tone]}`}>{a.txt}</span>}
-                                </button>
-                              );
-                            })()}
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">{org.meetings ?? 0}</TableCell>
-                          <TableCell>{usageSummary(org)}</TableCell>
-                          <TableCell className="space-x-1 whitespace-nowrap text-right">
-                            <Button variant="outline" size="sm" disabled={isBusy} onClick={() => viewOrg(org)} title="Ver a conta como ela está, sem editar">
-                              <Eye className="mr-1 h-3.5 w-3.5" />
-                              Ver
-                            </Button>
-                            <Button variant="outline" size="sm" disabled={isBusy} onClick={() => viewOrg(org, true)}
-                              title="Entrar na conta com edição liberada, para configurar">
-                              <Pencil className="mr-1 h-3.5 w-3.5" />
-                              Configurar
-                            </Button>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-8 w-8" disabled={isBusy} aria-label={`Mais ações de ${org.name}`}>
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => { setDemoOrg(org); setDemoInput(org.demo_ends_at ? "7" : "14"); }}>
-                                  <Clock className="mr-2 h-4 w-4" /> Prazo da demonstração
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => { setAccessOrg(org); setAccessEmail(""); setAccessName(""); }}>
-                                  <KeyRound className="mr-2 h-4 w-4" /> Acesso do admin
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => {
-                                  const pendente = (org.invites ?? []).find((i) => i.role === "admin" && inviteState(i) !== "aceito" && inviteState(i) !== "revogado");
-                                  setWelcomeOrg(org); setWelcomeEmail(pendente?.email ?? ""); setWelcomeName("");
-                                }}>
-                                  <Mail className="mr-2 h-4 w-4" /> Enviar boas-vindas
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                {suspended ? (
-                                  <DropdownMenuItem onClick={() => setStatus(org, "active")}>Reativar</DropdownMenuItem>
+                <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+                  <DialogTrigger asChild>
+                    <Button size="sm">
+                      <Plus className="mr-1 h-4 w-4" />
+                      Nova empresa
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Nova empresa cliente</DialogTitle>
+                      <DialogDescription>Cria a organização e, se informar um e-mail, o acesso do primeiro administrador.</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="org-name">Nome da empresa</Label>
+                        <Input id="org-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Empresa Exemplo" />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="org-slug">Subdomínio</Label>
+                        <Input
+                          id="org-slug"
+                          value={slug}
+                          onChange={(e) => { setSlugTouched(true); setSlug(slugify(e.target.value)); }}
+                          placeholder="empresa-exemplo"
+                          className="font-mono"
+                        />
+                        <p className="text-xs text-muted-foreground">Identifica a marca antes do login em <code>{slug || "subdominio"}.seudominio.com</code>.</p>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="org-product">Nome do produto para essa empresa</Label>
+                        <Input id="org-product" value={productName} onChange={(e) => setProductName(e.target.value)} placeholder={branding.product_name} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="org-plan">Plano</Label>
+                        <Select value={planKey} onValueChange={setPlanKey}>
+                          <SelectTrigger id="org-plan"><SelectValue placeholder="Sem plano (sem limites)" /></SelectTrigger>
+                          <SelectContent>
+                            {plans.map((p) => (
+                              <SelectItem key={p.key} value={p.key}>
+                                {p.name}{Object.keys(p.limits ?? {}).length === 0 ? " · sem limites" : ""}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="org-demo">Demonstração (dias)</Label>
+                        <Input id="org-demo" type="number" min={0} max={365} value={demoDays} onChange={(e) => setDemoDays(e.target.value)} className="w-28" />
+                        <p className="text-xs text-muted-foreground">
+                          {Number(demoDays) > 0
+                            ? `A conta funciona até ${new Date(Date.now() + Number(demoDays) * DAY).toLocaleDateString("pt-BR")} e mostra quantos dias faltam. Depois, fica bloqueada até você liberar.`
+                            : "Deixe 0 para uma empresa cliente, sem prazo."}
+                        </p>
+                      </div>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-2">
+                          <Label htmlFor="org-admin-name">Nome do administrador</Label>
+                          <Input id="org-admin-name" value={adminName} onChange={(e) => setAdminName(e.target.value)} placeholder="Maria Souza" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="org-admin">E-mail do administrador</Label>
+                          <Input id="org-admin" type="email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} placeholder="admin@empresa.com" />
+                        </div>
+                      </div>
+                      {adminEmail.trim() && (
+                        <RadioGroup value={accessMode} onValueChange={(v) => setAccessMode(v as "senha" | "convite")} className="gap-2">
+                          <label className="flex items-start gap-2 text-sm">
+                            <RadioGroupItem value="senha" id="acc-senha" className="mt-0.5" />
+                            <span><strong>Gerar senha agora.</strong> Você recebe e-mail e senha provisória para enviar. A pessoa troca a senha no primeiro acesso.</span>
+                          </label>
+                          <label className="flex items-start gap-2 text-sm">
+                            <RadioGroupItem value="convite" id="acc-convite" className="mt-0.5" />
+                            <span><strong>Enviar link de convite.</strong> A pessoa cria a conta e a senha pelo link.</span>
+                          </label>
+                        </RadioGroup>
+                      )}
+                      {adminEmail.trim() && accessMode === "convite" && (
+                        <label className="flex items-start gap-2 rounded-md bg-muted/50 p-3 text-sm">
+                          <Checkbox checked={sendWelcome} onCheckedChange={(c) => setSendWelcome(c === true)} className="mt-0.5" />
+                          <span>
+                            <strong>Enviar e-mail de boas-vindas</strong> para {adminEmail.trim()}, com o convite, o prazo da demonstração e os
+                            primeiros passos. O comercial recebe cópia.
+                          </span>
+                        </label>
+                      )}
+                    </div>
+                    <DialogFooter>
+                      <Button onClick={handleCreate} disabled={creating}>
+                        {creating ? "Criando..." : "Criar empresa"}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                {loading && orgs.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">Carregando...</p>
+                ) : orgs.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma empresa ainda.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Empresa</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Demonstração</TableHead>
+                          <TableHead>Plano</TableHead>
+                          <TableHead>CRM</TableHead>
+                          <TableHead>Acesso</TableHead>
+                          <TableHead className="text-right">Reuniões</TableHead>
+                          <TableHead>Consumo no ciclo</TableHead>
+                          <TableHead className="text-right">Ações</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {orgs.map((org) => {
+                          const st = STATUS_LABELS[org.status] ?? { label: org.status, variant: "outline" as const };
+                          const isBusy = busy === org.id;
+                          const suspended = org.status === "suspended" || org.status === "canceled";
+                          const demo = demoLabel(org.demo_ends_at);
+                          return (
+                            <TableRow key={org.id}>
+                              <TableCell>
+                                <div className="whitespace-nowrap font-medium">{org.name}</div>
+                                <div className="font-mono text-xs text-muted-foreground">{org.custom_domain ?? org.slug}</div>
+                              </TableCell>
+                              <TableCell><Badge variant={st.variant}>{st.label}</Badge></TableCell>
+                              <TableCell>
+                                {demo ? (
+                                  <button type="button" onClick={() => { setDemoOrg(org); setDemoInput("7"); }}
+                                    className={`whitespace-nowrap text-xs underline-offset-2 hover:underline ${
+                                      demo.tone === "over" ? "font-medium text-destructive" : demo.tone === "warn" ? "font-medium text-orange-600" : "text-muted-foreground"
+                                    }`}>
+                                    {demo.text}
+                                  </button>
                                 ) : (
-                                  <DropdownMenuItem className="text-destructive" onClick={() => setSuspendOrg(org)}>Suspender</DropdownMenuItem>
+                                  <span className="text-xs text-muted-foreground">—</span>
                                 )}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                              </TableCell>
+                              <TableCell>
+                                <Select
+                                  value={org.subscription?.plans?.key ?? ""}
+                                  onValueChange={(key) => setPlan(org, key)}
+                                  disabled={isBusy}
+                                >
+                                  <SelectTrigger className="h-8 w-[130px] text-xs">
+                                    <SelectValue placeholder="Sem plano" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {plans.map((p) => (
+                                      <SelectItem key={p.key} value={p.key}>{p.name}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </TableCell>
+                              <TableCell>{crmBadge(org)}</TableCell>
+                              <TableCell>
+                                {(() => {
+                                  const a = acessoResumo(org);
+                                  return (
+                                    <button type="button" onClick={() => setPeopleOrg(org)} className="max-w-[170px] text-left text-xs underline-offset-2 hover:underline" title="Ver quem entrou">
+                                      <span className="block tabular-nums">{org.users ?? 0} usuário{org.users === 1 ? "" : "s"}</span>
+                                      {a && <span className={`block font-medium ${TONE_CLASS[a.tone]}`}>{a.txt}</span>}
+                                    </button>
+                                  );
+                                })()}
+                              </TableCell>
+                              <TableCell className="text-right tabular-nums">{org.meetings ?? 0}</TableCell>
+                              <TableCell>{usageSummary(org)}</TableCell>
+                              <TableCell className="space-x-1 whitespace-nowrap text-right">
+                                <Button variant="outline" size="sm" disabled={isBusy} onClick={() => viewOrg(org)} title="Ver a conta como ela está, sem editar">
+                                  <Eye className="mr-1 h-3.5 w-3.5" />
+                                  Ver
+                                </Button>
+                                <Button variant="outline" size="sm" disabled={isBusy} onClick={() => viewOrg(org, true)}
+                                  title="Entrar na conta com edição liberada, para configurar">
+                                  <Pencil className="mr-1 h-3.5 w-3.5" />
+                                  Configurar
+                                </Button>
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8" disabled={isBusy} aria-label={`Mais ações de ${org.name}`}>
+                                      <MoreHorizontal className="h-4 w-4" />
+                                    </Button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end">
+                                    <DropdownMenuItem onClick={() => { setDemoOrg(org); setDemoInput(org.demo_ends_at ? "7" : "14"); }}>
+                                      <Clock className="mr-2 h-4 w-4" /> Prazo da demonstração
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => { setAccessOrg(org); setAccessEmail(""); setAccessName(""); }}>
+                                      <KeyRound className="mr-2 h-4 w-4" /> Acesso do admin
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => {
+                                      const pendente = (org.invites ?? []).find((i) => i.role === "admin" && inviteState(i) !== "aceito" && inviteState(i) !== "revogado");
+                                      setWelcomeOrg(org); setWelcomeEmail(pendente?.email ?? ""); setWelcomeName("");
+                                    }}>
+                                      <Mail className="mr-2 h-4 w-4" /> Enviar boas-vindas
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    {suspended ? (
+                                      <DropdownMenuItem onClick={() => setStatus(org, "active")}>Reativar</DropdownMenuItem>
+                                    ) : (
+                                      <DropdownMenuItem className="text-destructive" onClick={() => setSuspendOrg(org)}>Suspender</DropdownMenuItem>
+                                    )}
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Plug className="h-5 w-5" />
-              Integrações com CRM
-            </CardTitle>
-            <CardDescription>
-              Quem conectou qual CRM e como estão os envios dos últimos 30 dias. Cada empresa conecta e mapeia o próprio CRM
-              em Configurações; daqui dá para acompanhar e mandar de novo o que falhou.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {crmOrgs.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma empresa conectou um CRM ainda.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Empresa</TableHead>
-                      <TableHead>CRM</TableHead>
-                      <TableHead className="text-right">Campos</TableHead>
-                      <TableHead>Envios (30 dias)</TableHead>
-                      <TableHead>Último envio</TableHead>
-                      <TableHead>Último erro</TableHead>
-                      <TableHead className="text-right">Ações</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {crmOrgs.map((org) => {
-                      const c = crm[org.id];
-                      const erro = c.connection_error ?? c.last_job_error;
-                      return (
-                        <TableRow key={org.id}>
-                          <TableCell className="font-medium">{org.name}</TableCell>
-                          <TableCell>
-                            <div className="flex flex-col gap-1">
-                              {crmBadge(org)}
-                              <span className="text-xs text-muted-foreground">
-                                {c.account_label ?? CRM_NAME[c.provider]} · desde {new Date(c.connected_at).toLocaleDateString("pt-BR")}
-                              </span>
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {c.mapped_fields || <span className="text-destructive">0</span>}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums">
-                              <span>{c.jobs.enviado} enviados</span>
-                              {c.jobs.erro > 0 && <span className="font-medium text-destructive">{c.jobs.erro} com erro</span>}
-                              {c.jobs.aguardando_vinculo > 0 && <span>{c.jobs.aguardando_vinculo} esperando negócio</span>}
-                              {c.jobs.pendente > 0 && <span className="text-muted-foreground">{c.jobs.pendente} na fila</span>}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-xs tabular-nums">
-                            {c.last_sent_at ? new Date(c.last_sent_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—"}
-                          </TableCell>
-                          <TableCell className="max-w-[280px] text-xs text-muted-foreground">
-                            <span className="line-clamp-2" title={erro ?? undefined}>{erro ?? "—"}</span>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {c.jobs.erro > 0 && c.status === "ativo" && (
-                              <Button variant="outline" size="sm" disabled={busy === `crm:${org.id}`} onClick={() => retryCrm(org)}>
-                                Tentar de novo
-                              </Button>
-                            )}
-                          </TableCell>
+          <TabsContent value="atividade" className="mt-0">
+            <Atividade orgs={orgs} />
+          </TabsContent>
+
+          <TabsContent value="custos" className="mt-0">
+            <Custos />
+          </TabsContent>
+
+          <TabsContent value="crm" className="mt-0">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Plug className="h-5 w-5" />
+                  Integrações com CRM
+                </CardTitle>
+                <CardDescription>
+                  Quem conectou qual CRM e como estão os envios dos últimos 30 dias. Cada empresa conecta e mapeia o próprio CRM
+                  em Configurações; daqui dá para acompanhar e mandar de novo o que falhou.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {crmOrgs.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma empresa conectou um CRM ainda.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Empresa</TableHead>
+                          <TableHead>CRM</TableHead>
+                          <TableHead className="text-right">Campos</TableHead>
+                          <TableHead>Envios (30 dias)</TableHead>
+                          <TableHead>Último envio</TableHead>
+                          <TableHead>Último erro</TableHead>
+                          <TableHead className="text-right">Ações</TableHead>
                         </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                      </TableHeader>
+                      <TableBody>
+                        {crmOrgs.map((org) => {
+                          const c = crm[org.id];
+                          const erro = c.connection_error ?? c.last_job_error;
+                          return (
+                            <TableRow key={org.id}>
+                              <TableCell className="font-medium">{org.name}</TableCell>
+                              <TableCell>
+                                <div className="flex flex-col gap-1">
+                                  {crmBadge(org)}
+                                  <span className="text-xs text-muted-foreground">
+                                    {c.account_label ?? CRM_NAME[c.provider]} · desde {new Date(c.connected_at).toLocaleDateString("pt-BR")}
+                                  </span>
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-right tabular-nums">
+                                {c.mapped_fields || <span className="text-destructive">0</span>}
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums">
+                                  <span>{c.jobs.enviado} enviados</span>
+                                  {c.jobs.erro > 0 && <span className="font-medium text-destructive">{c.jobs.erro} com erro</span>}
+                                  {c.jobs.aguardando_vinculo > 0 && <span>{c.jobs.aguardando_vinculo} esperando negócio</span>}
+                                  {c.jobs.pendente > 0 && <span className="text-muted-foreground">{c.jobs.pendente} na fila</span>}
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-xs tabular-nums">
+                                {c.last_sent_at ? new Date(c.last_sent_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—"}
+                              </TableCell>
+                              <TableCell className="max-w-[280px] text-xs text-muted-foreground">
+                                <span className="line-clamp-2" title={erro ?? undefined}>{erro ?? "—"}</span>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {c.jobs.erro > 0 && c.status === "ativo" && (
+                                  <Button variant="outline" size="sm" disabled={busy === `crm:${org.id}`} onClick={() => retryCrm(org)}>
+                                    Tentar de novo
+                                  </Button>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="novidades" className="mt-0">
+            <Novidades />
+          </TabsContent>
+        </Tabs>
 
         <Dialog open={!!demoOrg} onOpenChange={(o) => !o && setDemoOrg(null)}>
           <DialogContent>
@@ -1094,12 +1135,6 @@ const Plataforma = () => {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-
-        <Atividade orgs={orgs} />
-
-        <Custos />
-
-        <Novidades />
 
         <p className="text-xs text-muted-foreground">
           Este painel mostra metadados e consumo. Conteúdo de reunião, transcrição e base de conhecimento só é visível
