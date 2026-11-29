@@ -451,204 +451,340 @@
 }
 
 /* ===== Visual novo (em teste) =====
- * Liga com a classe .visual-minimal no <html> (src/lib/visual.ts).
+ * Liga com a classe .visual-minimal no <html> (src/lib/visual.ts); a moldura
+ * (barra superior, palco, menus flutuantes) é src/components/ShellVidro.tsx.
  *
- * Neutro e em vidro: um fundo ambiente fosco (manchas difusas de cinza
- * azulado, areia e lavanda, com granulado leve) e, por cima, o menu e o
- * painel de conteúdo em vidro desfocado. Cartões translúcidos com brilho de
- * borda no topo e sombras em camadas; menus suspensos e diálogos também em
- * vidro. Preto é a cor de ação; cor só onde diz algo (quente, frio, queda).
- *
- * Desfoque só no painel, no menu e no que abre por cima (popover, diálogo):
- * nos cartões é só translucidez, para a lista de agendas não pesar.
+ * Vidro quente sobre uma foto de interior (Unsplash, GoodLifeConstruction):
+ * tinta café, superfícies creme translúcidas com borda de luz, verde-petróleo
+ * para o que vai bem e coral para o que pede atenção. Fonte Manrope.
  * As variáveis que a marca da empresa troca em tempo de execução
  * (BrandingContext) levam !important para valer por cima delas.
  */
 html.visual-minimal:not(.dark) {
-  --background: 0 0% 100%;
-  --foreground: 240 6% 10%;
-  --card: 0 0% 100%;
-  --card-foreground: 240 6% 10%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 240 6% 10%;
-  --primary: 240 6% 10% !important;
-  --primary-foreground: 0 0% 98% !important;
-  --brand-navy: 240 6% 10%;
-  --brand-accent: 240 4% 34% !important;
-  --secondary: 240 5% 95%;
-  --secondary-foreground: 240 6% 12%;
-  --muted: 240 5% 95%;
-  --muted-foreground: 240 4% 44%;
-  --accent: 240 5% 94%;
-  --accent-foreground: 240 6% 10%;
-  --border: 240 6% 90%;
-  --input: 240 6% 88%;
-  --ring: 240 4% 60% !important;
-  --radius: 0.875rem;
-  --success: 152 56% 34%;
-  --sidebar-background: 240 8% 95% !important;
-  --sidebar-foreground: 240 6% 12%;
-  --sidebar-primary: 240 6% 10% !important;
-  --sidebar-primary-foreground: 0 0% 98% !important;
-  --sidebar-accent: 0 0% 100%;
-  --sidebar-accent-foreground: 240 6% 10%;
-  --sidebar-border: 240 6% 88%;
-  --sidebar-ring: 240 4% 60% !important;
+  --background: 30 52% 93%;
+  --foreground: 17 11% 13%;
+  --card: 32 60% 95%;
+  --card-foreground: 17 11% 13%;
+  --popover: 30 52% 93%;
+  --popover-foreground: 17 11% 13%;
+  --primary: 16 17% 13% !important;
+  --primary-foreground: 30 100% 98% !important;
+  --brand-navy: 16 17% 13%;
+  --brand-accent: 166 83% 21% !important;
+  --secondary: 28 42% 88%;
+  --secondary-foreground: 17 11% 13%;
+  --muted: 28 42% 88%;
+  --muted-foreground: 22 14% 29%;
+  --accent: 28 45% 86%;
+  --accent-foreground: 17 11% 13%;
+  --destructive: 10 62% 40%;
+  --success: 166 83% 21%;
+  --warning: 39 100% 30%;
+  --info: 177 50% 22%;
+  --border: 27 26% 77%;
+  --input: 27 26% 72%;
+  --ring: 177 50% 19% !important;
+  --radius: 1rem;
+  --temp-hot: 10 62% 40%;
+  --temp-warm: 39 100% 30%;
+  --temp-cold: 177 50% 24%;
+  --sidebar-background: 28 40% 90% !important;
+  --sidebar-primary: 16 17% 13% !important;
+  --sidebar-primary-foreground: 30 100% 98% !important;
+  --sidebar-ring: 177 50% 19% !important;
 
-  /* Vidro */
-  --vidro: 0 0% 100%;
-  --vidro-borda: 0 0% 100% / 0.75;
-  --vidro-linha: 240 10% 20% / 0.07;
-  --sombra-vidro: 0 1px 0 0 hsl(0 0% 100% / 0.9) inset, 0 0 0 1px hsl(var(--vidro-linha)),
-    0 1px 2px hsl(240 10% 10% / 0.04), 0 10px 30px -14px hsl(240 10% 10% / 0.14);
-  --sombra-flutuante: 0 1px 0 0 hsl(0 0% 100% / 0.9) inset, 0 0 0 1px hsl(var(--vidro-linha)),
-    0 2px 6px hsl(240 10% 10% / 0.05), 0 24px 60px -20px hsl(240 10% 10% / 0.28);
+  /* Receita do vidro */
+  --vg-rim: rgb(255 253 246 / 51%);
+  --vg-edge-light: rgb(255 254 247 / 84%);
+  --vg-edge-shade: rgb(57 40 28 / 19%);
+  --vg-gloss: rgb(255 251 242 / 45%);
+  --vg-frame: rgb(247 234 219 / 23%);
+  --vg-rail: rgb(241 222 206 / 48%);
+  --vg-card: rgb(250 242 232 / 46%);
+  --vg-card-light: rgb(255 251 245 / 34%);
+  --vg-raised: rgb(255 249 243 / 81%);
+  --vg-inner: rgb(255 250 245 / 37%);
+  --vg-surface: #f6ece2;
+  --vg-line: rgb(74 49 33 / 15%);
+  --vg-pick: #fff9f3;
+  --vg-teal: #09644f;
+  --vg-coral: #a43c27;
+  --vg-sombra: 35 21 14;
 
-  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-
-/* Fundo ambiente: fixo, fosco, com granulado bem leve. */
 html.visual-minimal:not(.dark) body {
-  letter-spacing: -0.006em;
-  font-feature-settings: "cv11" on, "ss01" on, "ss03" on;
-  background-color: hsl(240 9% 94.5%);
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
-    radial-gradient(55rem 38rem at -5% -10%, hsl(214 55% 80% / 0.9), transparent 62%),
-    radial-gradient(48rem 36rem at 105% 5%, hsl(26 55% 84% / 0.9), transparent 60%),
-    radial-gradient(60rem 42rem at 55% 115%, hsl(256 40% 84% / 0.85), transparent 62%),
-    radial-gradient(36rem 30rem at 30% 55%, hsl(190 30% 90% / 0.6), transparent 65%);
-  background-attachment: fixed;
+  background: #ab8e76;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 html.visual-minimal .font-sans { font-family: inherit; }
+html.visual-minimal .font-bold, html.visual-minimal .font-extrabold { font-weight: 750; }
+html.visual-minimal .font-semibold { font-weight: 650; }
 
-/* Títulos mais leves e justos; negrito vira semi. */
-html.visual-minimal h1 { font-size: 1.625rem; line-height: 2rem; font-weight: 600; letter-spacing: -0.028em; }
-html.visual-minimal h2, html.visual-minimal h3, html.visual-minimal h4 { letter-spacing: -0.016em; }
-html.visual-minimal .font-bold, html.visual-minimal .font-extrabold { font-weight: 600; }
+/* ── Fundo: foto com véu quente ── */
+.vg-fundo, .vg-app::after { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.vg-fundo {
+  background: #ab8e76 url("https://images.unsplash.com/photo-1771888703723-01d85da1dae1?auto=format&fit=crop&w=2400&q=70") center 60% / cover no-repeat;
+  filter: sepia(.22) saturate(.78) brightness(.86);
+}
+.vg-app::after {
+  content: "";
+  background: linear-gradient(116deg, rgb(73 48 37 / 35%), transparent 43%, rgb(162 101 63 / 24%) 76%, transparent 100%),
+    linear-gradient(0deg, rgb(53 33 25 / 34%), transparent 58%);
+}
+.vg-app { position: relative; min-height: 100svh; color: hsl(var(--foreground)); }
 
-/* Menu lateral: transparente sobre o fundo; item ativo em vidro. A moldura
- * do menu (variante inset) pintaria o fundo de cinza sólido: fica transparente. */
-html.visual-minimal .group\/sidebar-wrapper { background: transparent !important; }
-html.visual-minimal [data-sidebar="sidebar"] { background: transparent; }
-html.visual-minimal [data-mobile="true"][data-sidebar="sidebar"],
-html.visual-minimal [data-sidebar="sidebar"][data-mobile="true"] {
-  background: hsl(0 0% 100% / 0.7);
-  backdrop-filter: blur(28px) saturate(170%);
-  -webkit-backdrop-filter: blur(28px) saturate(170%);
+/* ── Moldura ── */
+.vg-surround {
+  position: relative; z-index: 1;
+  width: min(calc(100% - 96px), 1440px);
+  margin-inline: auto;
+  padding-block: 20px 34px;
 }
-html.visual-minimal [data-sidebar="menu-button"][data-active="true"] {
-  background: linear-gradient(180deg, hsl(0 0% 100% / 0.95), hsl(0 0% 100% / 0.7));
-  box-shadow: var(--sombra-vidro);
-  font-weight: 500;
+.vg-top, .vg-dock, .vg-menu {
+  border: 1px solid var(--vg-rim);
+  background: linear-gradient(165deg, var(--vg-gloss), transparent 32% 73%, var(--vg-gloss)), var(--vg-rail);
+  box-shadow: inset 1px 1px 1px var(--vg-edge-light), inset -1px -1px 1px var(--vg-edge-shade),
+    inset 0 -2px 5px var(--vg-gloss), 0 7px 20px rgb(var(--vg-sombra) / 17%);
+  backdrop-filter: blur(15px) saturate(1.35);
+  -webkit-backdrop-filter: blur(15px) saturate(1.35);
 }
-html.visual-minimal [data-sidebar="menu-button"]:not([data-active="true"]):hover { background: hsl(0 0% 100% / 0.45); }
+.vg-top {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 420px) minmax(0, 1fr);
+  align-items: center; gap: 12px; min-height: 60px; border-radius: 999px; padding: 6px 9px 6px 10px;
+}
+.vg-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.vg-logo {
+  width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 50%;
+  background: linear-gradient(180deg, #3a2e29, #1e1714);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 2px 7px rgb(var(--vg-sombra) / 25%);
+}
+.vg-logo img { width: 22px; height: 22px; object-fit: contain; }
+.vg-brand strong { display: block; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; font-weight: 800; line-height: 1.1; }
+.vg-brand small { display: block; margin-top: 3px; font-size: 10.5px; color: hsl(var(--muted-foreground)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vg-ask {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; min-width: 0;
+  border: 1px solid var(--vg-line); border-radius: 999px; background: var(--vg-inner);
+  box-shadow: inset 0 1px 0 var(--vg-gloss); padding: 4px 14px 4px 9px; text-align: start;
+}
+.vg-ask:hover, .vg-icon-button:hover { background: var(--vg-raised); }
+.vg-orb {
+  flex: none; width: 26px; height: 26px; border-radius: 50%;
+  background: radial-gradient(ellipse at 32% 24%, #faf7fe 5%, #72ecf1 25%, transparent 58%),
+    radial-gradient(ellipse at 67% 54%, #e1b7f9, #815add 55%, #353467 79%);
+  box-shadow: inset 0 0 0 .75px rgb(246 245 255 / 75%), inset 0 -2px 5px #604db4, 0 0 0 3px rgb(91 70 115 / 13%), 0 2px 8px rgb(71 46 113 / 35%);
+}
+.vg-prompt { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; font-weight: 700; animation: vg-digita .7s steps(30, end) both; }
+@keyframes vg-digita { from { clip-path: inset(0 100% 0 0); } }
+.vg-ask-search { margin-left: auto; width: 15px; height: 15px; color: hsl(var(--muted-foreground)); flex: none; }
+.vg-top-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.vg-icon-button {
+  position: relative; min-width: 44px; min-height: 44px; display: inline-grid; place-items: center;
+  border-radius: 999px; border: 1px solid var(--vg-line); padding: 0; background: var(--vg-inner);
+  font-size: 12px; font-weight: 800;
+}
+.vg-icon-button svg { width: 17px; height: 17px; stroke-width: 1.75; }
+.vg-icon-sm { min-width: 34px; min-height: 34px; }
+.vg-icon-sm svg { width: 15px; height: 15px; }
+.vg-conta { background: var(--vg-raised); }
 
-/* Vendas / Gestão: trilho de vidro, indicador branco. */
-html.visual-minimal .sidebar-pill {
-  background: hsl(240 8% 20% / 0.06);
-  box-shadow: inset 0 1px 2px hsl(240 10% 10% / 0.06);
+/* ── Palco de vidro ── */
+.vg-stage-wrap { position: relative; margin-top: 12px; display: flex; gap: 14px; align-items: flex-start; }
+.vg-stage {
+  position: relative; flex: 1; min-width: 0;
+  border: 1px solid var(--vg-rim); border-radius: 34px;
+  background: linear-gradient(148deg, var(--vg-gloss), transparent 19% 77%, rgb(255 251 242 / 22%)), var(--vg-frame);
+  box-shadow: inset 1px 1px 1px var(--vg-edge-light), inset -1px -1px 1px var(--vg-edge-shade), inset 0 0 7px var(--vg-gloss),
+    0 1px 3px rgb(var(--vg-sombra) / 17%), 0 22px 72px rgb(var(--vg-sombra) / 22%);
+  backdrop-filter: blur(14px) saturate(1.24);
+  -webkit-backdrop-filter: blur(14px) saturate(1.24);
 }
-html.visual-minimal .sidebar-pill > button {
-  text-transform: none; letter-spacing: -0.005em; font-size: 13px; font-weight: 500;
-  color: hsl(var(--sidebar-foreground) / 0.55);
+.vg-stage-scroll {
+  height: max(560px, calc(100svh - 150px));
+  overflow: auto; overscroll-behavior: contain; border-radius: inherit;
+  scrollbar-width: thin; scrollbar-color: var(--vg-line) transparent;
+  padding: clamp(20px, 2.2vw, 34px) clamp(26px, 3.2vw, 48px) 64px;
 }
-html.visual-minimal .sidebar-pill > button[data-on="true"] { color: hsl(var(--sidebar-foreground)); }
-html.visual-minimal .sidebar-pill > i { background: hsl(0 0% 100%); box-shadow: var(--sombra-vidro); }
+.vg-faixas { display: grid; gap: 8px; margin-bottom: 16px; }
+.vg-faixas > * { border-radius: 14px; }
+.vg-conteudo { animation: vg-entra .38s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes vg-entra { from { opacity: .4; filter: blur(5px); transform: translateY(8px); } }
 
-/* Painel de conteúdo: vidro desfocado sobre o fundo ambiente. */
-html.visual-minimal .painel-conteudo {
-  background: linear-gradient(180deg, hsl(0 0% 100% / 0.5), hsl(0 0% 100% / 0.34)) !important;
-  backdrop-filter: blur(32px) saturate(160%);
-  -webkit-backdrop-filter: blur(32px) saturate(160%);
-  border-color: hsl(0 0% 100% / 0.8) !important;
-  box-shadow: 0 1px 0 0 hsl(0 0% 100% / 0.95) inset, 0 0 0 1px hsl(240 10% 20% / 0.05),
-    0 30px 80px -40px hsl(240 15% 20% / 0.35);
+/* ── Menus flutuantes ── */
+.vg-dock { position: absolute; z-index: 5; display: flex; align-items: center; gap: 3px; padding: 4px; border-radius: 999px; }
+.vg-dock-side { flex-direction: column; left: -24px; top: clamp(60px, 12vh, 130px); }
+.vg-surround[data-menu="fechado"] .vg-stage-wrap { gap: 0; }
+.vg-dock-bottom { left: 50%; bottom: -24px; translate: -50% 0; max-width: calc(100% - 48px); }
+.vg-dock a, .vg-dock button {
+  position: relative; z-index: 1; display: flex; gap: 7px; justify-content: center; align-items: center;
+  min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent;
+  font-size: 12px; font-weight: 750; white-space: nowrap; color: hsl(var(--foreground));
+}
+.vg-dock-side a, .vg-dock-side button { padding: 0; }
+.vg-dock svg { width: 17px; height: 17px; stroke-width: 1.9; flex: none; }
+.vg-dock a:not([aria-current="page"]):hover, .vg-dock button:hover { background: var(--vg-inner); }
+.vg-dock-frente { color: hsl(var(--muted-foreground)) !important; border-left: 1px solid var(--vg-line) !important; border-radius: 0 999px 999px 0 !important; margin-left: 2px; }
+.vg-dock-divisor { display: block; width: 22px; height: 1px; margin: 3px 0; background: var(--vg-line); }
+.vg-indicador {
+  position: absolute; inset: 0 auto auto 0; pointer-events: none; visibility: hidden; z-index: 0;
+  border-radius: 999px; background: var(--vg-pick);
+  box-shadow: inset 0 1px 0 white, 0 2px 7px rgb(var(--vg-sombra) / 16%);
+}
+.vg-indicador[data-pronto="true"] {
+  visibility: visible;
+  transition: transform .36s cubic-bezier(.24, .89, .26, 1), width .36s cubic-bezier(.24, .89, .26, 1), height .36s cubic-bezier(.24, .89, .26, 1);
+}
+.vg-dock-tip {
+  display: none; position: absolute; left: calc(100% + 8px); pointer-events: none; z-index: 2;
+  color: hsl(var(--foreground)); background: var(--vg-surface); padding: 6px 9px; border: 1px solid var(--vg-rim);
+  border-radius: 8px; font-size: 11.5px; font-weight: 700; box-shadow: 0 3px 8px rgb(var(--vg-sombra) / 17%);
+}
+.vg-dock-side :is(a, button):is(:hover, :focus-visible) .vg-dock-tip { display: inline; }
+.vg-ponto { position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--vg-coral); box-shadow: 0 0 0 2px var(--vg-surface); }
+.vg-contador {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--vg-coral); color: #fff; font-size: 10.5px; font-weight: 800;
 }
 
-/* Cartões: translúcidos, com brilho no topo e sombra em camadas. */
-html.visual-minimal .bg-card {
-  background: linear-gradient(180deg, hsl(0 0% 100% / 0.82), hsl(0 0% 100% / 0.58));
-  border-color: transparent;
-  box-shadow: var(--sombra-vidro);
+/* Menu lateral aberto: painel de vidro com nomes. */
+.vg-menu {
+  position: sticky; top: 20px; flex: none; width: 248px; border-radius: 28px; padding: 10px;
+  max-height: max(560px, calc(100svh - 150px)); overflow: auto; scrollbar-width: thin;
 }
-html.visual-minimal .glass-card { box-shadow: var(--sombra-vidro); }
-html.visual-minimal .card-hover-glow:hover { transform: translateY(-1px); box-shadow: var(--sombra-flutuante); }
+.vg-menu-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 8px 10px; font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+.vg-menu-nav { position: relative; display: grid; gap: 6px; }
+.vg-menu-frente-nome { padding: 8px 10px 2px; font-size: 13px; font-weight: 800; letter-spacing: -.01em; }
+.vg-menu-grupo-nome { padding: 8px 10px 4px; font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: hsl(var(--muted-foreground) / .8); }
+.vg-menu-nav a {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px;
+  border-radius: 999px; font-size: 13px; font-weight: 650;
+}
+.vg-menu-nav a svg { width: 17px; height: 17px; stroke-width: 1.8; flex: none; }
+.vg-menu-nav a:not([aria-current="page"]):hover { background: var(--vg-inner); }
+.vg-menu-nav a[aria-current="page"] { font-weight: 800; }
 
-/* Cartões de indicador: vidro, número grande em preto, reflexo diagonal. */
+/* ── Títulos ── */
+html.visual-minimal .vg-stage h1 {
+  font-size: clamp(30px, 3.2vw, 46px); line-height: 1.04; font-weight: 760; letter-spacing: -.058em;
+}
+html.visual-minimal .vg-stage h1 + p { margin-top: 8px; }
+html.visual-minimal h2, html.visual-minimal h3, html.visual-minimal h4 { letter-spacing: -.024em; }
+
+/* ── Cartões: vidro creme com borda de luz ── */
+html.visual-minimal .bg-card, html.visual-minimal .glass-card {
+  background: linear-gradient(144deg, var(--vg-card-light), transparent 66%), var(--vg-card);
+  border-color: var(--vg-rim);
+  box-shadow: inset 0 1px 1px var(--vg-edge-light), inset 0 -1px 1px var(--vg-edge-shade), 0 6px 18px rgb(var(--vg-sombra) / 9%);
+}
+html.visual-minimal .rounded-lg.bg-card, html.visual-minimal .rounded-xl.bg-card { border-radius: 20px; }
+html.visual-minimal .card-hover-glow:hover { transform: translateY(-1px); box-shadow: inset 0 1px 1px var(--vg-edge-light), inset 0 -1px 1px var(--vg-edge-shade), 0 12px 28px rgb(var(--vg-sombra) / 16%); }
+html.visual-minimal .bg-muted, html.visual-minimal .bg-secondary { background-color: var(--vg-inner); }
+
+/* Cartões de indicador: vidro; o primeiro (navy) vira o destaque verde-petróleo. */
 html.visual-minimal .stat-card {
-  background: linear-gradient(180deg, hsl(0 0% 100% / 0.9), hsl(0 0% 100% / 0.6));
+  background: linear-gradient(144deg, var(--vg-card-light), transparent 66%), var(--vg-card);
   color: hsl(var(--foreground));
-  border-radius: 1.125rem;
-  box-shadow: var(--sombra-vidro);
+  border: 1px solid var(--vg-rim); border-radius: 20px;
+  box-shadow: inset 0 1px 1px var(--vg-edge-light), inset 0 -1px 1px var(--vg-edge-shade), 0 6px 18px rgb(var(--vg-sombra) / 9%);
 }
-html.visual-minimal .stat-card:hover { transform: translateY(-1px); box-shadow: var(--sombra-flutuante); }
-html.visual-minimal .stat-brilho {
-  inset: 0; height: auto; width: auto; border-radius: 0; filter: none;
-  background: linear-gradient(115deg, hsl(0 0% 100% / 0.55) 0%, hsl(0 0% 100% / 0) 38%);
+html.visual-minimal .stat-card.tone-navy {
+  color: #fff; border-color: rgb(196 248 231 / 55%);
+  background: radial-gradient(ellipse at 5% -20%, #3a9381, transparent 68%), linear-gradient(145deg, #1e7461, #08443a);
+  box-shadow: inset 0 1px 2px rgb(214 252 240 / 45%), 0 6px 14px rgb(19 78 64 / 17%);
 }
-html.visual-minimal .stat-rotulo { color: hsl(var(--muted-foreground)); font-size: 13px; }
+html.visual-minimal .stat-card:hover { transform: translateY(-1px); }
+html.visual-minimal .stat-brilho { display: none; }
+html.visual-minimal .stat-rotulo { color: inherit; font-size: 12.5px; font-weight: 700; }
 html.visual-minimal .stat-icone {
-  background: linear-gradient(180deg, hsl(0 0% 100%), hsl(240 6% 97%));
-  color: hsl(var(--foreground) / 0.7);
-  box-shadow: var(--sombra-vidro);
-  height: 2rem; width: 2rem; border-radius: 0.625rem;
+  height: 30px; width: 30px; border-radius: 10px; color: inherit;
+  background: var(--vg-inner); box-shadow: inset 0 1px 0 var(--vg-gloss);
 }
-html.visual-minimal .stat-valor { font-weight: 500; letter-spacing: -0.035em; font-size: 34px; }
-html.visual-minimal .stat-dica { color: hsl(var(--muted-foreground)); }
+html.visual-minimal .stat-card.tone-navy .stat-icone { background: rgb(235 255 247 / 16%); box-shadow: none; }
+html.visual-minimal .stat-valor { font-size: clamp(26px, 2.4vw, 36px); font-weight: 800; letter-spacing: -.052em; }
+html.visual-minimal .stat-dica { color: hsl(var(--muted-foreground)); font-weight: 600; }
+html.visual-minimal .stat-card.tone-navy .stat-dica { color: #e4f5ef; }
 
-/* Botão principal: preto com volume (brilho em cima, sombra embaixo). */
-html.visual-minimal :is(button, a).bg-primary {
-  background-image: linear-gradient(180deg, hsl(240 5% 24%), hsl(240 6% 9%));
-  box-shadow: 0 1px 0 0 hsl(0 0% 100% / 0.16) inset, 0 0 0 1px hsl(240 6% 6%),
-    0 2px 4px hsl(240 10% 10% / 0.18), 0 8px 18px -8px hsl(240 10% 10% / 0.45);
+/* ── Botões: pílulas ── */
+html.visual-minimal :is(button, a).inline-flex[class*="rounded-md"] { border-radius: 999px; }
+html.visual-minimal :is(button, a).bg-primary { background: hsl(16 17% 13%); color: #fffaf5; }
+html.visual-minimal :is(button, a).bg-primary:hover { filter: brightness(1.18); }
+html.visual-minimal :is(button, a).border-input[class~="bg-background"] {
+  background: var(--vg-raised); border-color: var(--vg-rim); box-shadow: inset 0 1px 0 var(--vg-gloss);
 }
-html.visual-minimal :is(button, a).bg-primary:hover { background-image: linear-gradient(180deg, hsl(240 5% 30%), hsl(240 6% 14%)); }
+html.visual-minimal :is(button, a).border-input[class~="bg-background"]:hover { background: var(--vg-surface); }
 
-/* Botão contornado e campos: vidro claro. */
-html.visual-minimal :is(button, a).border-input[class~="bg-background"],
-html.visual-minimal input[class~="bg-background"],
-html.visual-minimal textarea[class~="bg-background"],
-html.visual-minimal button[role="combobox"][class~="bg-background"] {
-  background: hsl(0 0% 100% / 0.7);
-  border-color: hsl(240 8% 20% / 0.1);
-  box-shadow: 0 1px 0 0 hsl(0 0% 100% / 0.9) inset, 0 1px 2px hsl(240 10% 10% / 0.04);
+/* Campos: vidro de dentro. */
+html.visual-minimal :is(input, textarea)[class~="bg-background"],
+html.visual-minimal button[role="combobox"] {
+  background: var(--vg-inner); border-color: var(--vg-line); border-radius: 12px; box-shadow: inset 0 1px 0 var(--vg-gloss);
 }
+html.visual-minimal :is(input, textarea)::placeholder { color: hsl(var(--muted-foreground) / .85); }
 
-/* O que abre por cima: vidro desfocado. */
-html.visual-minimal .bg-popover,
-html.visual-minimal [role="dialog"][class~="bg-background"],
-html.visual-minimal [role="alertdialog"][class~="bg-background"] {
-  background: hsl(0 0% 100% / 0.78);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border-color: hsl(0 0% 100% / 0.6);
-  box-shadow: var(--sombra-flutuante);
+/* Abas: segmento com o ativo café. */
+html.visual-minimal [role="tablist"][class*="bg-muted"] {
+  border-radius: 999px; padding: 3px; border: 1px solid var(--vg-rim);
+  background: var(--vg-inner); box-shadow: inset 0 1px 0 var(--vg-gloss);
+}
+html.visual-minimal [role="tab"] { border-radius: 999px; font-weight: 700; }
+html.visual-minimal [role="tab"][data-state="active"] { background: hsl(16 17% 13%); color: #fffaf5; box-shadow: none; }
+
+/* Tabelas */
+html.visual-minimal thead tr { background: var(--vg-inner); }
+html.visual-minimal tbody tr { border-color: var(--vg-line); }
+
+/* O que abre por cima: creme com vidro. */
+html.visual-minimal .bg-popover {
+  background: rgb(246 236 226 / 88%); border-color: var(--vg-rim); border-radius: 14px;
+  backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow: inset 0 1px 1px var(--vg-edge-light), 0 14px 40px rgb(var(--vg-sombra) / 25%);
+}
+html.visual-minimal :is([role="dialog"], [role="alertdialog"])[class~="bg-background"] {
+  background: var(--vg-surface); border-color: var(--vg-rim); border-radius: 23px;
+  box-shadow: inset 0 1px 1px var(--vg-edge-light), 0 20px 80px rgb(var(--vg-sombra) / 38%);
 }
 html.visual-minimal .fixed.inset-0.bg-black\/80 {
-  background: hsl(240 10% 10% / 0.18);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgb(30 21 17 / 43%); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
 }
 
-/* Gradientes da marca viram grafite com volume. */
+/* Gradientes da marca viram café; a central de ajuda acompanha. */
 html.visual-minimal .bg-brand-gradient,
 html.visual-minimal .tone-navy:not(.stat-card),
-html.visual-minimal .tone-blue:not(.stat-card) {
-  background-image: linear-gradient(160deg, hsl(240 5% 22%), hsl(240 6% 8%));
+html.visual-minimal .tone-blue:not(.stat-card) { background-image: linear-gradient(160deg, #3a2e29, #1e1714); }
+
+/* ── Telas menores ── */
+@media (max-width: 1060px) {
+  .vg-surround { width: calc(100% - 64px); }
+  .vg-dock-bottom a span:not(.vg-contador) { display: none; }
+  .vg-dock-bottom a { padding: 0; }
+}
+@media (max-width: 760px) {
+  .vg-surround { width: calc(100% - 20px); padding-top: 10px; padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .vg-top { grid-template-columns: minmax(0, 1fr) auto; border-radius: 22px; padding: 7px 8px; gap: 6px 10px; }
+  .vg-ask { grid-area: 2 / 1 / 3 / -1; }
+  .vg-top-actions { grid-area: 1 / 2; }
+  .vg-stage { border-radius: 24px; }
+  .vg-stage-scroll { height: auto; overflow: visible; padding: 16px 14px 20px; }
+  .vg-dock-side, .vg-menu { display: none; }
+  .vg-dock-bottom {
+    position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); translate: none;
+    max-width: none; justify-content: space-between; overflow-x: auto; scrollbar-width: none;
+  }
+  .vg-dock-bottom a, .vg-dock-bottom .vg-dock-frente {
+    flex: 0 0 auto; flex-direction: column; gap: 2px; width: 64px; min-height: 50px; padding: 3px 4px; font-size: 9.5px;
+  }
+  .vg-dock-bottom a span:not(.vg-contador) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .vg-dock-bottom .vg-contador { position: absolute; top: 2px; right: 6px; }
+  html.visual-minimal [data-tour="hub"] { bottom: calc(88px + env(safe-area-inset-bottom)); }
 }
 
-/* Sem suporte a desfoque, ou com transparência reduzida no sistema: sólido. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  html.visual-minimal .painel-conteudo { background: hsl(0 0% 99%) !important; }
-  html.visual-minimal .bg-popover,
-  html.visual-minimal [role="dialog"][class~="bg-background"],
-  html.visual-minimal [role="alertdialog"][class~="bg-background"] { background: hsl(0 0% 100%); }
+/* Movimento e transparência reduzidos: sem animação, superfícies sólidas. */
+@media (prefers-reduced-motion: reduce) {
+  .vg-prompt, .vg-conteudo { animation: none; }
+  .vg-indicador[data-pronto="true"] { transition: none; }
 }
-@media (prefers-reduced-transparency: reduce) {
-  html.visual-minimal .painel-conteudo { background: hsl(0 0% 99%) !important; backdrop-filter: none; }
-  html.visual-minimal .bg-card, html.visual-minimal .stat-card { background: hsl(0 0% 100%); }
-  html.visual-minimal .bg-popover,
-  html.visual-minimal [role="dialog"][class~="bg-background"],
-  html.visual-minimal [role="alertdialog"][class~="bg-background"] { background: hsl(0 0% 100%); backdrop-filter: none; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .vg-top, .vg-dock, .vg-menu, .vg-stage, html.visual-minimal .bg-card, html.visual-minimal .stat-card:not(.tone-navy) {
+    background: var(--vg-surface); backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
 }
