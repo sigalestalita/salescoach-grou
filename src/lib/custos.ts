@@ -78,8 +78,10 @@ export const PRECOS_PADRAO: Precos = {
   resend_mes: 20,
   elevenlabs_mes: 5,
   preco_usuario_brl: 89.9,
-  // Estimativa (Simples Nacional + taxa do meio de pagamento); ajuste na tela.
-  impostos_pct: 10,
+  // Lucro presumido, software (CNAE 62.02): PIS 0,65 + COFINS 3 + IRPJ 4,8 +
+  // CSLL 2,88 + ISS (2% em Curitiba) ≈ 13,3%, mais a taxa do meio de
+  // pagamento. Em 2027 a CBS substitui PIS e COFINS: revise. Ajuste na tela.
+  impostos_pct: 16,
 };
 
 export const CAMPOS_PRECO: { key: keyof Precos; label: string; unidade: string }[] = [
