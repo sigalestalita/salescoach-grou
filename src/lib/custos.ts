@@ -474,3 +474,64 @@ export function intervaloDoPeriodo(
   if (dias > MAX_DIAS_PERIODO) return null;
   return { desde: ini, ate: fim, dias };
 }
+
+// ── AssemblyAI × Soniox ─────────────────────────────────────────────────────
+//
+// Em 29/11/2026 a transcrição (depois da reunião e coach ao vivo) passou da
+// AssemblyAI para a Soniox. O comparativo mostra o que foi gasto, quanto teria
+// sido com a Soniox e a projeção de cada um daqui pra frente.
+
+export const DATA_SONIOX = "2026-11-29";
+
+/** Preços de transcrição de cada serviço, na forma que projetar() usa. */
+export function precosTranscricao(p: Precos, servico: "assemblyai" | "soniox"): Precos {
+  return servico === "soniox"
+    // Extensão 1.15+: duas trilhas por gravação (vendedor e cliente), cada uma cobrada.
+    ? { ...p, assembly_gravacao_hora: p.soniox_gravacao_hora * 2, assembly_ao_vivo_hora: p.soniox_ao_vivo_hora }
+    // AssemblyAI como ficou por último: STT-3.7 com vozes e vocabulário.
+    : { ...p, assembly_gravacao_hora: p.assembly_stt37_hora };
+}
+
+type Partes = { gravacao: number; aoVivo: number };
+export interface ComparativoTranscricao {
+  minutos: Partes;
+  real: Partes & { total: number };
+  soniox: Partes & { total: number };
+  economiaUsd: number;
+  /** Parte dos minutos do período que já foi transcrita pela Soniox (0 a 1). */
+  pctSoniox: number;
+}
+
+/** Transcrição que a Soniox substituiu: a da análise e a do coach ao vivo (os treinos seguem na AssemblyAI). */
+const substituida = (l: LinhaUso): keyof Partes | null => {
+  if (l.provedor !== "assemblyai" && l.provedor !== "soniox") return null;
+  if (l.operacao === "live_transcricao") return "aoVivo";
+  if (l.operacao === "transcricao" && /^(universal-2|assemblyai-stt|stt-async)/.test(l.modelo ?? "")) return "gravacao";
+  return null;
+};
+
+export function comparativoSoniox(uso: Uso, p: Precos): ComparativoTranscricao {
+  const minutos: Partes = { gravacao: 0, aoVivo: 0 };
+  const real: Partes = { gravacao: 0, aoVivo: 0 };
+  const soniox: Partes = { gravacao: 0, aoVivo: 0 };
+  let minSoniox = 0;
+  for (const l of uso.uso ?? []) {
+    const k = substituida(l);
+    if (!k) continue;
+    const min = num(l.quantidade);
+    const { usd } = custoDaLinha(l, p);
+    minutos[k] += min;
+    real[k] += usd;
+    if (l.provedor === "soniox") {
+      soniox[k] += usd;
+      minSoniox += min;
+    } else {
+      // Os mesmos minutos, a preço da Soniox (uma trilha, como foram gravados).
+      soniox[k] += (min / 60) * (k === "aoVivo" ? p.soniox_ao_vivo_hora : p.soniox_gravacao_hora);
+    }
+  }
+  const total = (x: Partes) => ({ ...x, total: x.gravacao + x.aoVivo });
+  const r = total(real), s = total(soniox);
+  const minTotal = minutos.gravacao + minutos.aoVivo;
+  return { minutos, real: r, soniox: s, economiaUsd: r.total - s.total, pctSoniox: minTotal ? minSoniox / minTotal : 0 };
+}
