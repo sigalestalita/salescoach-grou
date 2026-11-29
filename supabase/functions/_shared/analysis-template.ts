@@ -333,7 +333,7 @@ RETORNE um JSON com EXATAMENTE esta estrutura (sem markdown, apenas JSON puro):
   "conversation_metrics": { "total_questions": <número>, "open_questions": <número>, "objections_handled": <número> },
   "insights": { "positives": ["..."], "improvements": ["..."], "key_moments": ["..."] },
   "sales_coach": { "next_steps": ["..."], "next_step_date": "<AAAA-MM-DD do próximo passo combinado com o lead, calculada a partir da data da reunião; null se nenhuma data foi combinada>", "suggestions": ["..."], "scripts": ["..."] },
-  "highlights": [{ "type": "<objecao|sinal_compra|momento_chave|dor|necessidade>", "text": "...", "speaker": "<vendedor|lead>" }],
+  "highlights": [{ "type": "<objecao|sinal_compra|momento_chave|dor|necessidade>", "text": "<trecho copiado da transcrição, palavra por palavra>", "speaker": "<vendedor|lead: quem disse esse trecho>" }],
   "meeting_summary": {
     "company_name": "<nome da empresa do lead, se mencionado>",
     "participants": [{ "name": "<nome>", "role": "<cargo/função>" }],
@@ -347,6 +347,7 @@ RETORNE um JSON com EXATAMENTE esta estrutura (sem markdown, apenas JSON puro):
 }
 
 IMPORTANTE:
+- Cada destaque ("highlights") é uma fala real: copie o trecho da transcrição exatamente como está, sem resumir, juntar falas ou completar com palavras suas, e atribua a quem disse. Se nenhuma fala sozinha mostra o momento, não crie o destaque.
 - Para cada sub-métrica de ${t.methodology_label}${t.frameworks.meddic !== false ? ", MEDDIC" : ""}${t.frameworks.spin !== false ? " e SPIN" : ""}, inclua um objeto com "score" e "reason". A "reason" deve ser uma frase curta e específica baseada no que aconteceu (ou não) na reunião.
 - A temperatura DEVE seguir rigorosamente os critérios ${t.methodology_label} listados acima (${criteriaCount} critério(s), nunca mais).
 - Na justificativa da temperatura ("temperature_reason"), escreva SEMPRE no formato "X de ${criteriaCount} critérios ${t.methodology_label} atendidos" e cite quais foram atendidos.
@@ -430,7 +431,7 @@ RETORNE um JSON com EXATAMENTE esta estrutura (sem markdown, apenas JSON puro):
   "conversation_metrics": { "total_questions": <número>, "open_questions": <número>, "objections_handled": <número de reclamações ou objeções tratadas> },
   "insights": { "positives": ["..."], "improvements": ["..."], "key_moments": ["..."] },
   "sales_coach": { "next_steps": ["..."], "next_step_date": "<AAAA-MM-DD do próximo passo combinado com o cliente, calculada a partir da data da reunião; null se nenhuma data foi combinada>", "suggestions": ["<como conduzir melhor da próxima vez, ligado ao playbook>"], "scripts": ["<frases prontas para a próxima conversa>"] },
-  "highlights": [{ "type": "<risco|oportunidade|reclamacao|elogio|pedido|compromisso|momento_chave>", "text": "...", "speaker": "<atendente|cliente>" }],
+  "highlights": [{ "type": "<risco|oportunidade|reclamacao|elogio|pedido|compromisso|momento_chave>", "text": "<trecho copiado da transcrição, palavra por palavra>", "speaker": "<atendente|cliente: quem disse esse trecho>" }],
   "playbook": {
     "etapas": [{ "key": "<key da etapa>", "status": "<cumprida|parcial|nao_cumprida|nao_se_aplica>", "evidencia": "<trecho ou fato da conversa que mostra isso>" }],
     "boas_praticas": [{ "label": "<boa prática>", "ok": <true|false>, "evidencia": "<...>" }],
@@ -451,6 +452,7 @@ RETORNE um JSON com EXATAMENTE esta estrutura (sem markdown, apenas JSON puro):
 }
 
 IMPORTANTE:
+- Cada destaque ("highlights") é uma fala real: copie o trecho da transcrição exatamente como está, sem resumir, juntar falas ou completar com palavras suas, e atribua a quem disse. Se nenhuma fala sozinha mostra o momento, não crie o destaque.
 - Avalie cada etapa pelo que a pessoa do time fez (ou não) na conversa. Etapa que não fazia sentido nesta conversa: "nao_se_aplica" e pontuação cheia.
 - Etapa obrigatória "nao_cumprida" puxa a aderência para baixo e deve aparecer em "improvements".
 - Liste em "playbook.sinais" TODOS os sinais do playbook, detectados ou não; "detectado": true só com evidência na fala do cliente.
