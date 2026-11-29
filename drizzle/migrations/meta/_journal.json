@@ -267,6 +267,13 @@
       "when": 1795926589493,
       "tag": "0037_trilhas_separadas",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795926808142,
+      "tag": "0038_uma_analise_por_reuniao",
+      "breakpoints": true
     }
   ]
 }
