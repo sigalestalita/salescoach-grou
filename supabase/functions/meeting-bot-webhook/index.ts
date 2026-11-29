@@ -4,7 +4,9 @@
 // expiram; ver _shared/copiaVideo.ts) e a
 // reunião vai para a mesma análise das gravações da extensão. Se o vendedor
 // ligou o coach ao vivo pela extensão nesta chamada, a gravação entra na
-// reunião que a extensão abriu (meetings.meeting_bot_id), sem duplicar.
+// reunião que a extensão abriu (meetings.meeting_bot_id), sem duplicar. Se a
+// extensão gravou a mesma chamada sem saber do robô (gravação pelo ícone), a
+// reunião dela fica sendo a única, com o vídeo do robô.
 //
 // verify_jwt = false (config.toml): quem chama é a Recall. A autenticidade vem
 // da assinatura (RECALL_WEBHOOK_SECRET). Responde rápido: a Recall espera 15 s
@@ -13,6 +15,8 @@
 import { adminClient } from "../_shared/tenant.ts";
 import { avisoValido, gravacaoDoRobo, motivoDaSaida } from "../_shared/recall.ts";
 import { chamarCopia } from "../_shared/copiaVideo.ts";
+import { meetingKeys } from "../_shared/calendar.ts";
+import { ESPERA_GRAVACAO, reuniaoDaChamada, type ReuniaoCandidata } from "../_shared/robo.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 
@@ -104,15 +108,37 @@ async function finalizar(admin: any, robo: any, botId: string) {
     }
     // A análise começa já, com o link temporário da Recall (o áudio, mais leve).
     const midia = { youtube_url: audio ?? video, status: "enviado" };
-    // Coach ao vivo da extensão nesta chamada: a reunião já existe, com a
-    // transcrição ao vivo. Só a do próprio vendedor (a coluna vem da extensão).
-    const { data: doCoach } = await admin.from("meetings").select("id, meeting_type")
-      .eq("meeting_bot_id", robo.id).eq("seller_id", robo.user_id).in("status", ["ao_vivo", "erro"])
-      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    // Uma reunião por chamada (_shared/robo.ts): a do coach ao vivo ligada a
+    // este robô ou a que a extensão gravou para o mesmo evento ou link. Só do
+    // próprio vendedor, aberta a partir de 2 horas antes do horário do robô.
+    const desde = new Date(new Date(robo.start_at ?? robo.created_at).getTime() - 2 * 3600_000).toISOString();
+    const { data: candidatas } = await admin.from("meetings")
+      .select("id, meeting_type, status, meeting_bot_id, calendar_event_id, meeting_url, gravou_tela")
+      .eq("seller_id", robo.user_id).eq("org_id", robo.org_id).gte("created_at", desde)
+      .order("created_at", { ascending: false }).limit(20);
+    type Candidata = ReuniaoCandidata & { meeting_type: string | null; gravou_tela: boolean | null };
+    const daChamada = reuniaoDaChamada((candidatas ?? []) as Candidata[], robo, (u) => meetingKeys([u]));
+    const doCoach = daChamada && ESPERA_GRAVACAO.includes(daChamada.status) ? daChamada : null;
+
+    // A extensão já gravou esta chamada: não abre outra reunião nem outra
+    // análise. O robô fica ligado a ela e o vídeo dele entra no lugar do áudio
+    // quando a gravação da extensão não tem a tela.
+    if (daChamada && !doCoach) {
+      await admin.from("meetings").update({ meeting_bot_id: robo.id }).eq("id", daChamada.id);
+      await atualizar({ meeting_id: daChamada.id });
+      if (!video || daChamada.gravou_tela) return;
+      await admin.from("meeting_bots").update({
+        copia_status: "pendente", copia_offset: 0, copia_tamanho: null, copia_upload_url: null,
+        copia_tentativas: 0, copia_detalhe: null, copia_em: null, copia_lease: null,
+      }).eq("id", robo.id);
+      await chamarCopia(robo.id);
+      return;
+    }
+
     let reuniao: { id: string };
     if (doCoach) {
       const { error } = await admin.from("meetings").update({
-        ...midia, error_message: null, ...(doCoach.meeting_type ? {} : { meeting_type: tipo }),
+        ...midia, error_message: null, meeting_bot_id: robo.id, ...(doCoach.meeting_type ? {} : { meeting_type: tipo }),
       }).eq("id", doCoach.id);
       if (error) throw error;
       reuniao = { id: doCoach.id };

@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { EventoAgenda, planejar, RoboExistente, roboDaChamada } from "./robo.ts";
+import { EventoAgenda, planejar, reuniaoDaChamada, RoboExistente, roboDaChamada } from "./robo.ts";
 import { meetingKeys } from "./calendar.ts";
 
 const agora = new Date("2026-11-03T12:00:00Z");
@@ -73,4 +73,22 @@ Deno.test("extensão: acha o robô da chamada pelo evento ou pelo link", () => {
   assertEquals(meetingKeys(["https://meet.google.com/meet/pad-oqzd-ugp?authuser=0"]), ["meet:pad-oqzd-ugp"]);
   // Mesmo evento, mas a chamada aberta é em outro link: o robô não está nela.
   assertEquals(roboDaChamada(robos, { eventId: "ev-1", chaves: meetingKeys(["https://meet.google.com/meet/pad-oqzd-ugp"]), chavesDe }), null);
+});
+
+Deno.test("uma reunião por chamada: a do coach, a da extensão ou nenhuma", () => {
+  const chaves = (u: string) => meetingKeys([u]);
+  const robo = { id: "r1", calendar_event_id: "ev1", meeting_url: "https://meet.google.com/dtw-diqa-nwk" };
+  const m = (o: Partial<{ id: string; status: string; meeting_bot_id: string | null; calendar_event_id: string | null; meeting_url: string | null }>) =>
+    ({ id: "x", status: "completo", meeting_bot_id: null, calendar_event_id: null, meeting_url: null, ...o });
+
+  // Coach ao vivo ligado a este robô vem primeiro.
+  assertEquals(reuniaoDaChamada([m({ id: "ext", calendar_event_id: "ev1" }), m({ id: "coach", meeting_bot_id: "r1", status: "ao_vivo" })], robo, chaves)?.id, "coach");
+  // Gravação da extensão do mesmo evento (link com ?authuser=0).
+  assertEquals(reuniaoDaChamada([m({ id: "ext", calendar_event_id: "ev1", meeting_url: "https://meet.google.com/dtw-diqa-nwk?authuser=0" })], robo, chaves)?.id, "ext");
+  // Mesmo link, sem agenda.
+  assertEquals(reuniaoDaChamada([m({ id: "ext", meeting_url: "https://meet.google.com/dtw-diqa-nwk" })], { ...robo, calendar_event_id: null }, chaves)?.id, "ext");
+  // Outra sala com o mesmo evento, reunião de outro robô ou de outra chamada: nenhuma.
+  assertEquals(reuniaoDaChamada([m({ calendar_event_id: "ev1", meeting_url: "https://meet.google.com/aaa-bbbb-ccc" })], robo, chaves), null);
+  assertEquals(reuniaoDaChamada([m({ calendar_event_id: "ev1", meeting_bot_id: "r0" })], robo, chaves), null);
+  assertEquals(reuniaoDaChamada([m({ calendar_event_id: "ev2" })], robo, chaves), null);
 });
