@@ -537,6 +537,9 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
       });
     }
 
+    // Reanálise: a transcrição nova substitui a anterior (uma por reunião;
+    // a tela, o compartilhamento e os painéis leem só uma).
+    await supabase.from("transcriptions").delete().eq("meeting_id", meetingId);
     await supabase.from("transcriptions").insert({
       meeting_id: meetingId,
       org_id: orgId,
@@ -638,6 +641,12 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
       return;
     }
 
+    // A análise e os destaques novos substituem os anteriores: duas análises
+    // da mesma reunião contariam em dobro nas médias.
+    await Promise.all([
+      supabase.from("analysis_results").delete().eq("meeting_id", meetingId),
+      supabase.from("highlights").delete().eq("meeting_id", meetingId),
+    ]);
     const { error: insertError } = await supabase.from("analysis_results").insert({
       meeting_id: meetingId,
       org_id: orgId,
