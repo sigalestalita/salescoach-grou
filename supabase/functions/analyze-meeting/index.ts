@@ -19,8 +19,13 @@ import {
   methodologySnapshot,
 } from "../_shared/analysis-template.ts";
 import { avisarFalhaDeConta, falhaDeConta, MSG_SEM_CREDITO } from "../_shared/assembly.ts";
+import { chamarIa, custoEstimado } from "../_shared/ia.ts";
 
+// Modelo da análise: "claude-sonnet-5-5" usa a API da Anthropic; um modelo
+// do gateway ("google/gemini-2.5-flash") segue pela Lovable. O de reserva
+// entra quando o Claude não responde (_shared/ia.ts).
 const ANALYSIS_MODEL = Deno.env.get("ANALYSIS_MODEL") ?? "google/gemini-2.5-flash";
+const ANALYSIS_FALLBACK_MODEL = "google/gemini-2.5-flash";
 
 // ── Google Drive helpers ──
 
@@ -356,7 +361,6 @@ async function transcricaoAoVivo(supabase: any, meetingId: string) {
 }
 
 async function processMeeting(meetingId: string, manualTranscript: string | null) {
-  const lovableKey = Deno.env.get("LOVABLE_API_KEY")!;
   const supabase = adminClient();
 
   const { data: meeting, error: meetingError } = await supabase
@@ -555,48 +559,37 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
       meetingDate: (meeting.meeting_date ?? meeting.created_at ?? "").slice(0, 10) || null,
     });
 
-    const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${lovableKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: ANALYSIS_MODEL,
-        messages: [
-          { role: "system", content: analysisSystemMessage(template) },
-          { role: "user", content: analysisPrompt + attendeesContext + leadInstruction },
-        ],
-      }),
+    const ia = await chamarIa({
+      modelo: ANALYSIS_MODEL,
+      reserva: ANALYSIS_FALLBACK_MODEL,
+      system: analysisSystemMessage(template),
+      mensagens: [{ role: "user", content: analysisPrompt + attendeesContext + leadInstruction }],
+      json: true,
     });
 
-    if (!aiRes.ok) {
-      const aiErrText = await aiRes.text();
-      console.error("AI error:", aiRes.status, aiErrText);
+    if (!ia.ok) {
+      console.error("AI error:", ia.provedor, ia.status, ia.erro);
       await supabase.from("meetings").update({
         status: "erro",
-        error_message: `Falha na análise por IA (HTTP ${aiRes.status}). Tente novamente em alguns minutos.`,
+        error_message: `Falha na análise por IA (HTTP ${ia.status}). Tente novamente em alguns minutos.`,
       }).eq("id", meetingId);
       return;
     }
 
-    const aiResult = await aiRes.json();
-    const rawContent = aiResult.choices?.[0]?.message?.content || "";
+    const rawContent = ia.texto;
 
     await logUsage(supabase, {
       orgId,
       userId: meeting.seller_id,
       meetingId,
       operation: "analise",
-      provider: "lovable-gateway",
-      model: ANALYSIS_MODEL,
-      inputTokens: aiResult.usage?.prompt_tokens ?? 0,
-      outputTokens: aiResult.usage?.completion_tokens ?? 0,
+      provider: ia.provedor,
+      model: ia.modelo,
+      inputTokens: ia.entrada,
+      outputTokens: ia.saida,
       quantity: 1,
       unit: "analise",
-      estimatedCost:
-        (aiResult.usage?.prompt_tokens ?? 0) * 0.0000003 +
-        (aiResult.usage?.completion_tokens ?? 0) * 0.0000025,
+      estimatedCost: custoEstimado(ia),
     });
 
     let analysisData;
@@ -629,7 +622,7 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
       rag_results: analysisData.rag_results || null,
       raw_analysis: analysisData,
       methodology: methodologySnapshot(template),
-      model_used: ANALYSIS_MODEL,
+      model_used: ia.modelo,
     });
 
     if (insertError) {

@@ -26,6 +26,13 @@ export interface Precos {
   gemini_pro_saida: number;
   /** Multiplicador do gateway da Lovable sobre o preço do Google (1 = mesmo preço). */
   gateway_fator: number;
+  /** Claude, direto na Anthropic, US$ por milhão de tokens. */
+  claude_haiku_entrada: number;
+  claude_haiku_saida: number;
+  claude_sonnet_entrada: number;
+  claude_sonnet_saida: number;
+  claude_opus_entrada: number;
+  claude_opus_saida: number;
   /** Planos mensais, US$ por mês (só a parte que cabe ao Sales Coach). */
   lovable_mes: number;
   lovable_cloud_mes: number;
@@ -46,6 +53,12 @@ export const PRECOS_PADRAO: Precos = {
   gemini_pro_entrada: 1.25,
   gemini_pro_saida: 10,
   gateway_fator: 1,
+  claude_haiku_entrada: 0.1,
+  claude_haiku_saida: 0.5,
+  claude_sonnet_entrada: 2,
+  claude_sonnet_saida: 10,
+  claude_opus_entrada: 4,
+  claude_opus_saida: 20,
   // Planos em nov/2026: Lovable Pro, Resend Pro (50 mil e-mails/mês) e
   // ElevenLabs Starter. O Lovable Cloud depende da fatura; ajuste na tela.
   lovable_mes: 25,
@@ -66,6 +79,12 @@ export const CAMPOS_PRECO: { key: keyof Precos; label: string; unidade: string }
   { key: "gemini_pro_entrada", label: "Gemini Pro, entrada", unidade: "US$ / milhão de tokens" },
   { key: "gemini_pro_saida", label: "Gemini Pro, saída", unidade: "US$ / milhão de tokens" },
   { key: "gateway_fator", label: "Fator do gateway Lovable", unidade: "× preço do Google" },
+  { key: "claude_haiku_entrada", label: "Claude Haiku, entrada", unidade: "US$ / milhão de tokens" },
+  { key: "claude_haiku_saida", label: "Claude Haiku, saída", unidade: "US$ / milhão de tokens" },
+  { key: "claude_sonnet_entrada", label: "Claude Sonnet, entrada", unidade: "US$ / milhão de tokens" },
+  { key: "claude_sonnet_saida", label: "Claude Sonnet, saída", unidade: "US$ / milhão de tokens" },
+  { key: "claude_opus_entrada", label: "Claude Opus, entrada", unidade: "US$ / milhão de tokens" },
+  { key: "claude_opus_saida", label: "Claude Opus, saída", unidade: "US$ / milhão de tokens" },
   { key: "lovable_mes", label: "Lovable (assinatura)", unidade: "US$ / mês, parte do Sales Coach" },
   { key: "lovable_cloud_mes", label: "Lovable Cloud (banco e funções)", unidade: "US$ / mês além do incluso, sem a IA" },
   { key: "resend_mes", label: "Resend (e-mails)", unidade: "US$ / mês, parte do Sales Coach" },
@@ -138,7 +157,7 @@ export const APIS: { key: Api; nome: string }[] = [
   { key: "recall", nome: "Recall.ai (robô nas reuniões)" },
   { key: "assembly_gravacao", nome: "AssemblyAI (transcrição depois da reunião)" },
   { key: "assembly_ao_vivo", nome: "AssemblyAI (coach ao vivo)" },
-  { key: "gemini", nome: "Gemini (análise, coach, assistente)" },
+  { key: "gemini", nome: "IA de texto: Gemini e Claude (análise, coach, assistente)" },
 ];
 
 /** Operações de IA que acontecem por reunião (crescem com os minutos de reunião). */
@@ -153,9 +172,18 @@ export function precoGemini(modelo: string | null, p: Precos): { entrada: number
   return { entrada: p.gemini_flash_entrada, saida: p.gemini_flash_saida };
 }
 
-// Texto com Gemini (direto ou pelo gateway da Lovable). Voz (TTS) e outros
-// modelos do gateway ficam em "outros".
+/** Claude pela API da Anthropic (sem gateway); os tokens de entrada já vêm com o cache descontado. */
+export function precoClaude(modelo: string | null, p: Precos): { entrada: number; saida: number } {
+  const m = (modelo ?? "").toLowerCase();
+  if (m.includes("haiku")) return { entrada: p.claude_haiku_entrada, saida: p.claude_haiku_saida };
+  if (m.includes("opus")) return { entrada: p.claude_opus_entrada, saida: p.claude_opus_saida };
+  return { entrada: p.claude_sonnet_entrada, saida: p.claude_sonnet_saida };
+}
+
+// Texto com Gemini (direto ou pelo gateway da Lovable) ou Claude (Anthropic).
+// Voz (TTS) e outros modelos do gateway ficam em "outros".
 const ehGemini = (l: LinhaUso) => /gemini/i.test(l.modelo ?? "") && !/tts/i.test(l.modelo ?? "");
+const ehClaude = (l: LinhaUso) => /^claude-/i.test(l.modelo ?? "");
 
 /** Custo em US$ de uma linha de uso; api null = fora das três APIs (CRM, armazenamento, voz…). */
 export function custoDaLinha(l: LinhaUso, p: Precos): { api: Api | null; usd: number } {
@@ -168,6 +196,10 @@ export function custoDaLinha(l: LinhaUso, p: Precos): { api: Api | null; usd: nu
     const g = precoGemini(l.modelo, p);
     const usd = ((num(l.tokens_entrada) * g.entrada + num(l.tokens_saida) * g.saida) / 1e6) * p.gateway_fator;
     return { api: "gemini", usd };
+  }
+  if (ehClaude(l)) {
+    const c = precoClaude(l.modelo, p);
+    return { api: "gemini", usd: (num(l.tokens_entrada) * c.entrada + num(l.tokens_saida) * c.saida) / 1e6 };
   }
   return { api: null, usd: 0 };
 }
