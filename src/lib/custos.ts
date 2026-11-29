@@ -13,6 +13,8 @@ export interface Precos {
   cambio: number;
   /** AssemblyAI depois da reunião (Universal-2 + separação de vozes), US$ por hora. */
   assembly_gravacao_hora: number;
+  /** AssemblyAI depois da reunião com o STT-3.7 (+ separação de vozes + vocabulário), US$ por hora. */
+  assembly_stt37_hora: number;
   /** AssemblyAI ao vivo (u3-rt-pro), US$ por hora de cada trilha. */
   assembly_ao_vivo_hora: number;
   /** Robô da Recall.ai, US$ por hora gravada. */
@@ -44,6 +46,7 @@ export interface Precos {
 export const PRECOS_PADRAO: Precos = {
   cambio: 5.4,
   assembly_gravacao_hora: 0.17,
+  assembly_stt37_hora: 0.28, // 0,21 + 0,02 (vozes) + 0,05 (vocabulário)
   assembly_ao_vivo_hora: 0.45,
   recall_hora: 0.25, // plano Startup da Recall.ai (tabela pública: 0,50)
   gemini_flash_entrada: 0.3,
@@ -70,7 +73,8 @@ export const PRECOS_PADRAO: Precos = {
 export const CAMPOS_PRECO: { key: keyof Precos; label: string; unidade: string }[] = [
   { key: "cambio", label: "Câmbio", unidade: "R$ por US$" },
   { key: "recall_hora", label: "Recall.ai (robô)", unidade: "US$ / hora gravada" },
-  { key: "assembly_gravacao_hora", label: "AssemblyAI depois da reunião", unidade: "US$ / hora" },
+  { key: "assembly_gravacao_hora", label: "AssemblyAI depois da reunião (Universal-2)", unidade: "US$ / hora" },
+  { key: "assembly_stt37_hora", label: "AssemblyAI depois da reunião (STT-3.7)", unidade: "US$ / hora, com vozes e vocabulário" },
   { key: "assembly_ao_vivo_hora", label: "AssemblyAI ao vivo", unidade: "US$ / hora por trilha" },
   { key: "gemini_flash_entrada", label: "Gemini Flash, entrada", unidade: "US$ / milhão de tokens" },
   { key: "gemini_flash_saida", label: "Gemini Flash, saída", unidade: "US$ / milhão de tokens" },
@@ -189,7 +193,7 @@ const ehClaude = (l: LinhaUso) => /^claude-/i.test(l.modelo ?? "");
 export function custoDaLinha(l: LinhaUso, p: Precos): { api: Api | null; usd: number } {
   if (l.provedor === "assemblyai") {
     const ao = l.operacao === "live_transcricao";
-    const hora = ao ? p.assembly_ao_vivo_hora : p.assembly_gravacao_hora;
+    const hora = ao ? p.assembly_ao_vivo_hora : /^assemblyai-stt/i.test(l.modelo ?? "") ? p.assembly_stt37_hora : p.assembly_gravacao_hora;
     return { api: ao ? "assembly_ao_vivo" : "assembly_gravacao", usd: (num(l.quantidade) / 60) * hora };
   }
   if (ehGemini(l)) {
@@ -285,7 +289,7 @@ export function resumir(uso: Uso, p: Precos, dias: number, recallSegundos: numbe
       porOrg.set(l.org_id, o);
     }
     if (api === "gemini" && IA_DA_REUNIAO.has(l.operacao)) iaReuniao += usd;
-    else if (api === "assembly_gravacao" && l.operacao === "transcricao" && l.modelo === "universal-2") gravacaoReuniao += num(l.quantidade);
+    else if (api === "assembly_gravacao" && l.operacao === "transcricao" && /^(universal-2|assemblyai-stt)/.test(l.modelo ?? "")) gravacaoReuniao += num(l.quantidade);
     else if (api !== "assembly_ao_vivo") foraReuniao[api] += usd;
   }
 

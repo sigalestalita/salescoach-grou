@@ -20,6 +20,7 @@ import {
 } from "../_shared/analysis-template.ts";
 import { avisarFalhaDeConta, falhaDeConta, MSG_SEM_CREDITO } from "../_shared/assembly.ts";
 import { chamarIa, custoEstimado } from "../_shared/ia.ts";
+import { termosDaReuniao } from "../_shared/vocabulario.ts";
 
 // Modelo da análise: "claude-sonnet-5-5" usa a API da Anthropic; um modelo
 // do gateway ("google/gemini-2.5-flash") segue pela Lovable. O de reserva
@@ -144,7 +145,12 @@ async function downloadFromGoogleDrive(fileId: string): Promise<Blob> {
 
 // ── Transcription providers ──
 
-async function transcribeWithAssemblyAI(audioUrl: string): Promise<{ text: string; speakers: any[] | null; segundos: number | null }> {
+// Modelo da transcrição depois da reunião: o STT-3.7 (o mais preciso da
+// AssemblyAI, com português) e o Universal-2 de reserva para o que ele não
+// cobre. O que rodou de fato vem em speech_model_used.
+const MODELOS_TRANSCRICAO = ["assemblyai-stt-3-7", "universal-2"];
+
+async function transcribeWithAssemblyAI(audioUrl: string, termos: string[] = []): Promise<{ text: string; speakers: any[] | null; segundos: number | null; modelo: string }> {
   const apiKey = Deno.env.get("ASSEMBLYAI_API_KEY")!;
   const headers = { Authorization: apiKey, "Content-Type": "application/json" };
 
@@ -155,9 +161,11 @@ async function transcribeWithAssemblyAI(audioUrl: string): Promise<{ text: strin
     headers,
     body: JSON.stringify({
       audio_url: audioUrl,
-      speech_models: ["universal-2"],
+      speech_models: MODELOS_TRANSCRICAO,
       speaker_labels: true,
       language_detection: true,
+      // Nomes da empresa, do portfólio e das pessoas (_shared/vocabulario.ts).
+      ...(termos.length ? { keyterms_prompt: termos } : {}),
     }),
   });
 
@@ -186,7 +194,7 @@ async function transcribeWithAssemblyAI(audioUrl: string): Promise<{ text: strin
         start: u.start,
         end: u.end,
       })) || null;
-      return { text: data.text, speakers, segundos: Number(data.audio_duration) || null };
+      return { text: data.text, speakers, segundos: Number(data.audio_duration) || null, modelo: data.speech_model_used || MODELOS_TRANSCRICAO[0] };
     }
 
     if (data.status === "error") {
@@ -376,7 +384,29 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
   let speakers: any[] | null = null;
   // Duração do áudio em segundos (AssemblyAI ou falas), para meetings.duration_seconds.
   let segundos: number | null = null;
+  let modeloTranscricao: string | null = null;
   let usouAoVivo = false;
+
+  // Vocabulário para a transcrição: empresa, portfólio, tipos de oferta e as
+  // pessoas da reunião. Falha aqui não impede a transcrição.
+  const vocabulario = async (): Promise<string[]> => {
+    try {
+      const [{ data: org }, { data: itens }, { data: ofertas }, { data: vendedor }] = await Promise.all([
+        supabase.from("organizations").select("name").eq("id", orgId).maybeSingle(),
+        supabase.from("knowledge_items").select("name").eq("org_id", orgId).limit(80),
+        supabase.from("offer_types").select("label").eq("org_id", orgId).eq("is_active", true),
+        supabase.from("profiles").select("full_name").eq("user_id", meeting.seller_id).maybeSingle(),
+      ]);
+      return termosDaReuniao([
+        org?.name, vendedor?.full_name, meeting.lead_name, meeting.lead_company,
+        ...((itens ?? []) as { name: string | null }[]).map((i) => i.name),
+        ...((ofertas ?? []) as { label: string | null }[]).map((o) => o.label),
+      ]);
+    } catch (e) {
+      console.warn("analyze-meeting: vocabulário indisponível", e);
+      return [];
+    }
+  };
 
   try {
     if (manualTranscript && manualTranscript.trim().length > 0) {
@@ -400,10 +430,11 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
       else throw new LinkError(linkKindError(link) ?? MSG_LINK.pagina);
       await supabase.from("meetings").update({ status: "transcrevendo" }).eq("id", meetingId);
 
-      const result = await transcribeWithAssemblyAI(assemblyAudioUrl);
+      const result = await transcribeWithAssemblyAI(assemblyAudioUrl, await vocabulario());
       transcript = result.text;
       speakers = result.speakers;
       segundos = result.segundos;
+      modeloTranscricao = result.modelo;
     } else if (meeting.file_url && await arquivoGrande(supabase, meeting.file_url)) {
       // Vídeo longo: baixar aqui estoura a memória da função. A AssemblyAI
       // baixa direto do Storage por um link assinado (como no Google Drive).
@@ -415,10 +446,11 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
         await supabase.from("meetings").update({ status: "erro", error_message: GRAVACAO_CORROMPIDA }).eq("id", meetingId);
         return;
       }
-      const result = await transcribeWithAssemblyAI(assinado.signedUrl);
+      const result = await transcribeWithAssemblyAI(assinado.signedUrl, await vocabulario());
       transcript = result.text;
       speakers = result.speakers;
       segundos = result.segundos;
+      modeloTranscricao = result.modelo;
     } else if (meeting.file_url) {
       await supabase.from("meetings").update({ status: "baixando" }).eq("id", meetingId);
 
@@ -449,10 +481,11 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
       const assemblyKey = Deno.env.get("ASSEMBLYAI_API_KEY");
       if (assemblyKey) {
         const uploadUrl = await uploadToAssemblyAI(audio);
-        const result = await transcribeWithAssemblyAI(uploadUrl);
+        const result = await transcribeWithAssemblyAI(uploadUrl, await vocabulario());
         transcript = result.text;
         speakers = result.speakers;
         segundos = result.segundos;
+        modeloTranscricao = result.modelo;
       } else {
         const fileName = meeting.file_url.split("/").pop() || "audio.mp3";
         transcript = await transcribeWithGroq(audio, fileName);
@@ -498,7 +531,7 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
         meetingId,
         operation: "transcricao",
         provider: Deno.env.get("ASSEMBLYAI_API_KEY") ? "assemblyai" : "groq/openai",
-        model: Deno.env.get("ASSEMBLYAI_API_KEY") ? "universal-2" : "whisper",
+        model: Deno.env.get("ASSEMBLYAI_API_KEY") ? (modeloTranscricao ?? MODELOS_TRANSCRICAO[0]) : "whisper",
         quantity: duracao ? Math.ceil(duracao / 60) : 0,
         unit: "minutos",
       });
