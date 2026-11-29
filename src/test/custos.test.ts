@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comparativoSoniox, comPadroes, custoDaLinha, intervaloDoPeriodo, precosTranscricao, PRECOS_PADRAO, premissasAtuais, projetar, resumir, type Uso } from "@/lib/custos";
+import { comparativoSoniox, comPadroes, custoDaLinha, intervaloDoPeriodo, margem, precosTranscricao, PRECOS_PADRAO, premissasAtuais, projetar, resumir, type Projecao, type Uso } from "@/lib/custos";
 
 const p = PRECOS_PADRAO;
 const linha = (o: Partial<Uso["uso"][number]>) => ({
@@ -196,5 +196,54 @@ describe("AssemblyAI × Soniox", () => {
     expect(s.assembly_gravacao_hora).toBeCloseTo(0.2);
     expect(s.assembly_ao_vivo_hora).toBeCloseTo(0.12);
     expect(precosTranscricao(p, "assemblyai").assembly_gravacao_hora).toBeCloseTo(0.28);
+  });
+});
+
+describe("receita e margem", () => {
+  // 100 usuários, 30 h de reunião cada; R$ 2 por hora de reunião, R$ 1 fixo por usuário, R$ 270 de planos.
+  const c = 5;
+  const p2 = { ...PRECOS_PADRAO, cambio: c, preco_usuario_brl: 89.9, impostos_pct: 10 };
+  const pr = { usuarios: 100, reunioesPorUsuarioMes: 30, minutosPorReuniao: 60, pctRobo: 0, pctAoVivo: 0 };
+  const minutosMes = 100 * 30 * 60;
+  const porMinutoUsd = 2 / 60 / c;
+  const fixoPorUsuarioUsd = 1 / c;
+  const totalUsd = minutosMes * porMinutoUsd + 100 * fixoPorUsuarioUsd;
+  const proj: Projecao = {
+    porApi: { recall: 0, assembly_gravacao: 0, assembly_ao_vivo: 0, gemini: totalUsd },
+    totalUsd, porUsuarioUsd: totalUsd / 100, minutosMes,
+    planosUsd: 270 / c, totalComPlanosUsd: totalUsd + 270 / c, porUsuarioComPlanosUsd: (totalUsd + 270 / c) / 100,
+    porMinutoUsd, fixoPorUsuarioUsd,
+  };
+
+  it("calcula receita, impostos, lucro e margem", () => {
+    const m = margem(proj, pr, p2);
+    expect(m.receita).toBeCloseTo(8990);
+    expect(m.impostos).toBeCloseTo(899);
+    expect(m.custo).toBeCloseTo(6000 + 100 + 270);
+    expect(m.lucro).toBeCloseTo(8990 - 899 - 6370);
+    expect(m.margem).toBeCloseTo((8990 - 899 - 6370) / 8990);
+    expect(m.horasPorUsuario).toBeCloseTo(30);
+  });
+
+  it("acha o preço e as horas de empate", () => {
+    const m = margem(proj, pr, p2);
+    expect(m.precoEmpate).toBeCloseTo(63.7 / 0.9);
+    // 89,90 × 0,9 − 2,70 de planos − 1 fixo = 77,21; a R$ 2 por hora.
+    expect(m.horasEmpate).toBeCloseTo(77.21 / 2);
+    // No empate, o lucro com essas horas é zero.
+    const h = m.horasEmpate as number;
+    const empate = margem({ ...proj, minutosMes: 100 * h * 60, totalComPlanosUsd: (100 * h * 60) * porMinutoUsd + 100 * fixoPorUsuarioUsd + 270 / c }, pr, p2);
+    expect(empate.lucro).toBeCloseTo(0);
+  });
+
+  it("não fecha quando o preço não paga nem a parte fixa", () => {
+    expect(margem(proj, pr, { ...p2, preco_usuario_brl: 3 }).horasEmpate).toBeNull();
+  });
+
+  it("separa o custo por minuto e a parte fixa na projeção", () => {
+    const r = resumir({ empresas: [], uso: [] } as unknown as Uso, PRECOS_PADRAO, 30);
+    const pr1 = { usuarios: 10, reunioesPorUsuarioMes: 20, minutosPorReuniao: 30, pctRobo: 0.5, pctAoVivo: 0.5 };
+    const a = projetar(pr1, r.base, PRECOS_PADRAO);
+    expect(a.totalUsd).toBeCloseTo(a.minutosMes * a.porMinutoUsd + 10 * a.fixoPorUsuarioUsd);
   });
 });

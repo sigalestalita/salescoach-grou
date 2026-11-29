@@ -94,6 +94,69 @@ async function sendDemoWelcome(
 }
 
 /**
+ * Coach ao vivo no período: minutos transmitidos (já somadas as trilhas) por
+ * reunião, comparados com a duração da reunião. Cada reunião transmite duas
+ * trilhas (vendedor e cliente), cobradas separadamente; o que passa disso, ou
+ * cai em reunião sem duração registrada (sem gravação ou análise), aparece aqui.
+ */
+// deno-lint-ignore no-explicit-any
+async function diagnosticoAoVivo(admin: any, desde: Date, ate: Date) {
+  const porReuniao = new Map<string, { min: number; sessoes: number }>();
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await admin.from("api_usage_logs")
+      .select("meeting_id, quantity")
+      .eq("operation_type", "live_transcricao").not("meeting_id", "is", null)
+      .gte("created_at", desde.toISOString()).lt("created_at", ate.toISOString())
+      .order("id").range(de, de + 999);
+    if (error) throw new Error(error.message);
+    for (const l of data ?? []) {
+      const r = porReuniao.get(l.meeting_id) ?? { min: 0, sessoes: 0 };
+      r.min += Number(l.quantity) || 0;
+      r.sessoes += 1;
+      porReuniao.set(l.meeting_id, r);
+    }
+    if (!data || data.length < 1000) break;
+  }
+  const ids = [...porReuniao.keys()];
+  const duracao = new Map<string, number>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await admin.from("meetings").select("id, duration_seconds").in("id", ids.slice(i, i + 200));
+    if (error) throw new Error(error.message);
+    for (const m of data ?? []) duracao.set(m.id, Number(m.duration_seconds) || 0);
+  }
+  const d = {
+    reunioes: ids.length, sessoes: 0, minutos_transmitidos: 0,
+    com_duracao: { reunioes: 0, minutos_transmitidos: 0, minutos_reuniao: 0 },
+    sem_duracao: { reunioes: 0, minutos_transmitidos: 0 },
+    // Além das duas trilhas, com 2 minutos de folga (cada sessão arredonda para cima).
+    acima: { reunioes: 0, minutos_excedentes: 0 },
+    varias_sessoes: 0,
+  };
+  for (const [id, r] of porReuniao) {
+    d.sessoes += r.sessoes;
+    d.minutos_transmitidos += r.min;
+    if (r.sessoes > 1) d.varias_sessoes += 1;
+    const min = (duracao.get(id) ?? 0) / 60;
+    if (min <= 0) {
+      d.sem_duracao.reunioes += 1;
+      d.sem_duracao.minutos_transmitidos += r.min;
+      continue;
+    }
+    d.com_duracao.reunioes += 1;
+    d.com_duracao.minutos_transmitidos += r.min;
+    d.com_duracao.minutos_reuniao += min;
+    const excesso = r.min - 2 * min - 2 * r.sessoes;
+    if (excesso > 0) {
+      d.acima.reunioes += 1;
+      d.acima.minutos_excedentes += excesso;
+    }
+  }
+  d.com_duracao.minutos_reuniao = Math.round(d.com_duracao.minutos_reuniao);
+  d.acima.minutos_excedentes = Math.round(d.acima.minutos_excedentes);
+  return d;
+}
+
+/**
  * Acesso do admin da empresa com senha gerada. Sem conta: cria o usuário já
  * confirmado, como admin da empresa. Com conta nesta empresa: gera uma senha
  * nova. Conta de outra empresa: recusa (o login mudaria de empresa).
@@ -549,9 +612,15 @@ Deno.serve(async (req) => {
           recall = { erro: e instanceof Error ? e.message : "A Recall não respondeu." };
         }
       }
+      let ao_vivo = null;
+      try {
+        ao_vivo = await diagnosticoAoVivo(admin, desde, ate);
+      } catch (e) {
+        console.error("custos: diagnóstico do coach ao vivo:", e instanceof Error ? e.message : e);
+      }
       return json(req, {
         desde: desde.toISOString(), ate: ate.toISOString(), dias: (ate.getTime() - desde.getTime()) / 864e5,
-        uso, recall, precos: precos?.precos ?? null, precos_atualizados_em: precos?.updated_at ?? null,
+        uso, recall, ao_vivo, precos: precos?.precos ?? null, precos_atualizados_em: precos?.updated_at ?? null,
       });
     }
 

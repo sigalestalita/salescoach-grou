@@ -43,6 +43,10 @@ export interface Precos {
   lovable_cloud_mes: number;
   resend_mes: number;
   elevenlabs_mes: number;
+  /** Quanto o cliente paga, R$ por usuário por mês. */
+  preco_usuario_brl: number;
+  /** Impostos e taxas sobre a receita (nota, cartão), em %. */
+  impostos_pct: number;
 }
 
 /** Preços de tabela em nov/2026 (Recall no plano Startup). Editáveis na tela; confira nas faturas. */
@@ -73,6 +77,9 @@ export const PRECOS_PADRAO: Precos = {
   lovable_cloud_mes: 0,
   resend_mes: 20,
   elevenlabs_mes: 5,
+  preco_usuario_brl: 89.9,
+  // Estimativa (Simples Nacional + taxa do meio de pagamento); ajuste na tela.
+  impostos_pct: 10,
 };
 
 export const CAMPOS_PRECO: { key: keyof Precos; label: string; unidade: string }[] = [
@@ -100,6 +107,8 @@ export const CAMPOS_PRECO: { key: keyof Precos; label: string; unidade: string }
   { key: "lovable_cloud_mes", label: "Lovable Cloud (banco e funções)", unidade: "US$ / mês além do incluso, sem a IA" },
   { key: "resend_mes", label: "Resend (e-mails)", unidade: "US$ / mês, parte do Sales Coach" },
   { key: "elevenlabs_mes", label: "ElevenLabs (vozes)", unidade: "US$ / mês" },
+  { key: "preco_usuario_brl", label: "Preço do Sales Coach", unidade: "R$ por usuário / mês" },
+  { key: "impostos_pct", label: "Impostos e taxas", unidade: "% da receita" },
 ];
 
 /** Serviços cobrados por plano mensal, não por uso. */
@@ -139,6 +148,17 @@ export interface EmpresaUso {
   /** Robôs da Recall que entraram numa chamada e o tempo deles (migração 20261128150000). */
   robos?: number;
   minutos_robos?: number;
+}
+
+/** Coach ao vivo por reunião no período (platform-orgs, ação custos). Minutos já somam as trilhas. */
+export interface AoVivoDiag {
+  reunioes: number;
+  sessoes: number;
+  minutos_transmitidos: number;
+  com_duracao: { reunioes: number; minutos_transmitidos: number; minutos_reuniao: number };
+  sem_duracao: { reunioes: number; minutos_transmitidos: number };
+  acima: { reunioes: number; minutos_excedentes: number };
+  varias_sessoes: number;
 }
 
 export interface LinhaUso {
@@ -400,6 +420,10 @@ export interface Projecao {
   planosUsd: number;
   totalComPlanosUsd: number;
   porUsuarioComPlanosUsd: number;
+  /** Custo de cada minuto de reunião (robô, transcrição, coach, IA), US$. */
+  porMinutoUsd: number;
+  /** Custo por usuário que não depende das reuniões (assistente, treinos, dica do dia), US$ por mês. */
+  fixoPorUsuarioUsd: number;
 }
 
 /** Custo mensal (US$) com as premissas. */
@@ -408,19 +432,63 @@ export function projetar(pr: Premissas, b: Base, p: Precos): Projecao {
   const robo = Math.min(Math.max(num(pr.pctRobo), 0), 1);
   const aoVivo = Math.min(Math.max(num(pr.pctAoVivo), 0), 1);
   const minutosMes = u * Math.max(0, num(pr.reunioesPorUsuarioMes)) * Math.max(0, num(pr.minutosPorReuniao));
-  const porApi: Record<Api, number> = {
-    recall: minutosMes * robo * (p.recall_hora / 60),
-    assembly_gravacao:
-      minutosMes * (1 - aoVivo) * b.gravacaoPorMinuto * (p.assembly_gravacao_hora / 60) + u * b.porUsuarioMes.assembly_gravacao,
-    assembly_ao_vivo: minutosMes * aoVivo * b.trilhasAoVivo * (p.assembly_ao_vivo_hora / 60),
-    gemini: minutosMes * b.iaPorMinuto + u * b.porUsuarioMes.gemini,
+  // Cada API: parte por minuto de reunião + parte fixa por usuário.
+  const porMinuto: Record<Api, number> = {
+    recall: robo * (p.recall_hora / 60),
+    assembly_gravacao: (1 - aoVivo) * b.gravacaoPorMinuto * (p.assembly_gravacao_hora / 60),
+    assembly_ao_vivo: aoVivo * b.trilhasAoVivo * (p.assembly_ao_vivo_hora / 60),
+    gemini: b.iaPorMinuto,
   };
+  const porApi = Object.fromEntries(
+    (Object.keys(porMinuto) as Api[]).map((k) => [k, minutosMes * porMinuto[k] + u * num(b.porUsuarioMes[k])]),
+  ) as Record<Api, number>;
   const totalUsd = Object.values(porApi).reduce((s, v) => s + v, 0);
   const planosUsd = planosMes(p);
   const totalComPlanosUsd = totalUsd + planosUsd;
   return {
     porApi, totalUsd, porUsuarioUsd: u > 0 ? totalUsd / u : 0, minutosMes,
     planosUsd, totalComPlanosUsd, porUsuarioComPlanosUsd: u > 0 ? totalComPlanosUsd / u : 0,
+    porMinutoUsd: Object.values(porMinuto).reduce((s, v) => s + v, 0),
+    fixoPorUsuarioUsd: Object.values(b.porUsuarioMes).reduce((s, v) => s + num(v), 0),
+  };
+}
+
+export interface Margem {
+  /** Tudo em R$ por mês. */
+  receita: number;
+  impostos: number;
+  custo: number;
+  lucro: number;
+  /** Lucro sobre a receita (0 a 1); null sem receita. */
+  margem: number | null;
+  /** Preço por usuário que só paga o custo e os impostos. */
+  precoEmpate: number;
+  /** Horas de reunião por usuário por mês em que o lucro chega a zero; null se nem sem reunião fecha a conta. */
+  horasEmpate: number | null;
+  /** Horas de reunião por usuário por mês nas premissas. */
+  horasPorUsuario: number;
+}
+
+/** Receita, lucro e ponto de equilíbrio da projeção, com o preço e os impostos de p. */
+export function margem(proj: Projecao, pr: Premissas, p: Precos): Margem {
+  const u = Math.max(0, num(pr.usuarios));
+  const c = num(p.cambio);
+  const preco = num(p.preco_usuario_brl);
+  const imp = Math.min(Math.max(num(p.impostos_pct), 0), 100) / 100;
+  const receita = u * preco;
+  const impostos = receita * imp;
+  const custo = proj.totalComPlanosUsd * c;
+  const lucro = receita - impostos - custo;
+  // Por usuário: o que sobra do preço depois dos impostos, dos planos e da parte
+  // fixa paga as horas de reunião.
+  const sobra = preco * (1 - imp) - (u > 0 ? (proj.planosUsd * c) / u : 0) - proj.fixoPorUsuarioUsd * c;
+  const porHora = proj.porMinutoUsd * 60 * c;
+  return {
+    receita, impostos, custo, lucro,
+    margem: receita > 0 ? lucro / receita : null,
+    precoEmpate: u > 0 && imp < 1 ? custo / u / (1 - imp) : 0,
+    horasEmpate: sobra <= 0 ? null : porHora > 0 ? sobra / porHora : Infinity,
+    horasPorUsuario: u > 0 ? proj.minutosMes / u / 60 : 0,
   };
 }
 
