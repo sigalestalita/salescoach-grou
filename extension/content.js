@@ -17,6 +17,7 @@
 
   let mediaRecorder = null;
   let recordedChunks = [];  // pedaços da gravação em curso
+  let trilhas = null;       // voz do vendedor e da chamada, gravadas à parte
   let screenStream = null;
   let micStream = null;
   let audioContext = null;
@@ -576,6 +577,7 @@
       } catch (err) {
         // Qualquer falha aqui deixava o painel parado em "Enviando gravação…".
         console.error('Sales Coach: falha ao finalizar a gravação:', err);
+        pararTrilhas().catch(() => {});
         cleanup();
         const rescued = await rescueFromBackup();
         uploading = false;
@@ -588,6 +590,8 @@
       showStatus('sending', 'Enviando gravação...');
       notifyBackground('uploadStarted');
       stopLive();
+      // Antes de cleanup(), que desliga o microfone e a chamada.
+      const separadas = await pararTrilhas().catch(() => null);
       if (chunks.length === 0) { showStatus('error', '❌ Nada gravado.'); cleanup(); autoRemove(6000); return; }
       const blob = new Blob(chunks, { type: chunks[0]?.type || mimeType });
       if (blob.size < 100) { showStatus('error', '❌ Gravação vazia.'); cleanup(); autoRemove(6000); return; }
@@ -611,9 +615,10 @@
         }
       }
       cleanup();
-      await uploadRecording(blob);
+      await uploadRecording(blob, separadas);
     };
     mediaRecorder.start(1000);
+    if (micStream && clienteStream) iniciarTrilhas(micStream, clienteStream);
 
     startTime = Date.now();
     initEl.hidden = true;
@@ -1703,7 +1708,51 @@
   function escape(s) { return String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
   // ── Upload ──
-  async function uploadRecording(blob) {
+  // ── Trilhas separadas ──
+  //
+  // Além da gravação completa (a que se ouve e se vê no Sales Coach), grava a
+  // voz do vendedor (microfone) e a da chamada (cliente) em arquivos à parte,
+  // leves (24 kbps cada). Com elas, a transcrição sabe quem disse cada frase,
+  // sem precisar separar vozes misturadas. Se algo falhar, a gravação segue
+  // sem elas.
+  function iniciarTrilhas(micStreamAtual, chamadaStream) {
+    const nova = (stream) => {
+      const faixas = stream?.getAudioTracks() || [];
+      if (!faixas.length) return null;
+      try {
+        const rec = new MediaRecorder(new MediaStream(faixas), { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 24000 });
+        const t = { rec, chunks: [] };
+        t.parado = new Promise((ok) => { rec.onstop = ok; });
+        rec.ondataavailable = (e) => { if (e.data.size > 0) t.chunks.push(e.data); };
+        rec.start(1000);
+        return t;
+      } catch (e) {
+        console.warn('Sales Coach: trilha separada indisponível', e);
+        return null;
+      }
+    };
+    const vendedor = nova(micStreamAtual);
+    const cliente = nova(chamadaStream);
+    if (vendedor && cliente) { trilhas = { vendedor, cliente }; return; }
+    for (const t of [vendedor, cliente]) { try { t?.rec.stop(); } catch {} }
+  }
+
+  /** Para as trilhas e devolve os dois áudios (ou null, se alguma faltar). */
+  async function pararTrilhas() {
+    const t = trilhas;
+    trilhas = null;
+    if (!t) return null;
+    for (const x of [t.vendedor, t.cliente]) {
+      try { if (x.rec.state !== 'inactive') x.rec.stop(); } catch {}
+    }
+    await Promise.race([Promise.all([t.vendedor.parado, t.cliente.parado]), new Promise((ok) => setTimeout(ok, 3000))]);
+    const juntar = (x) => (x.chunks.length ? new Blob(x.chunks, { type: 'audio/webm' }) : null);
+    const vendedor = juntar(t.vendedor);
+    const cliente = juntar(t.cliente);
+    return vendedor && cliente && vendedor.size > 1000 && cliente.size > 1000 ? { vendedor, cliente } : null;
+  }
+
+  async function uploadRecording(blob, separadas = null) {
     safeStorageSet({ recordingState: 'uploading' });
     uploading = true;
     try {
@@ -1734,11 +1783,23 @@
       } catch (err) {
         console.warn('Sales Coach: envio direto falhou, tentando o envio inteiro:', err?.message || err);
       }
+      // As trilhas separadas sobem depois da gravação principal; se não
+      // subirem, a reunião é registrada sem elas.
+      let faixas = {};
+      if (path && separadas) {
+        try {
+          const vendedor = await uploadDireto(separadas.vendedor, 'vendedor', true);
+          const cliente = await uploadDireto(separadas.cliente, 'cliente', true);
+          faixas = { faixa_vendedor: vendedor, faixa_cliente: cliente };
+        } catch (err) {
+          console.warn('Sales Coach: trilhas separadas não subiram; a gravação segue sem elas:', err?.message || err);
+        }
+      }
       if (path) {
         const res = await fetchWithTimeout(`${SUPABASE_URL}/functions/v1/upload-recording`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${await getValidToken() || token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...campos, path }),
+          body: JSON.stringify({ ...campos, path, ...faixas }),
         }, 2 * 60 * 1000);
         try { result = await res.json(); } catch {}
         // Servidor ainda sem o registro por caminho: cai no envio inteiro.
@@ -1783,7 +1844,7 @@
    * Sobe a gravação direto no Storage pelo protocolo retomável (TUS), em
    * partes de 6 MB, com o login do vendedor. Devolve o caminho do arquivo.
    */
-  async function uploadDireto(blob) {
+  async function uploadDireto(blob, nome = 'recording', silencioso = false) {
     const PARTE = 6 * 1024 * 1024;
     const token = await getValidToken();
     if (!token) throw new Error('sessão expirada');
@@ -1792,7 +1853,7 @@
       try { userId = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; } catch {}
     }
     if (!userId) throw new Error('usuário desconhecido');
-    const path = `${userId}/${Date.now()}-recording.webm`;
+    const path = `${userId}/${Date.now()}-${nome}.webm`;
     const b64 = (t) => btoa(unescape(encodeURIComponent(t)));
     const base = `${SUPABASE_URL}/storage/v1/upload/resumable`;
     const auth = async () => ({ Authorization: `Bearer ${await getValidToken() || token}`, apikey: SUPABASE_ANON_KEY, 'Tus-Resumable': '1.0.0' });
@@ -1816,7 +1877,7 @@
     let offset = 0;
     let falhas = 0;
     while (offset < blob.size) {
-      showStatus('sending', `Enviando gravação… ${Math.floor((offset / blob.size) * 100)}%`);
+      if (!silencioso) showStatus('sending', `Enviando gravação… ${Math.floor((offset / blob.size) * 100)}%`);
       try {
         const r = await fetchWithTimeout(url, {
           method: 'PATCH',

@@ -107,12 +107,25 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Trilhas separadas (extensão 1.15+): na pasta do vendedor e existindo. Uma
+    // trilha inválida ou ausente só fica de fora: a gravação vale sem ela.
+    const trilha = async (nome: string): Promise<string | null> => {
+      const caminho = campo(nome);
+      if (!caminho) return null;
+      const partes = caminho.split("/");
+      if (partes.length !== 2 || partes[0] !== user.id || !/^[\w.-]{1,200}$/.test(partes[1])) return null;
+      const { data: achados } = await adminClient.storage.from("meeting-files").list(user.id, { search: partes[1], limit: 5 });
+      return achados?.some((o: { name: string }) => o.name === partes[1]) ? caminho : null;
+    };
+    const [faixaVendedor, faixaCliente] = await Promise.all([trilha("faixa_vendedor"), trilha("faixa_cliente")]);
+    const trilhas = faixaVendedor && faixaCliente ? { faixa_vendedor_url: faixaVendedor, faixa_cliente_url: faixaCliente } : {};
+
     const profile = { team_id: ctx.teamId };
 
     // Create OR update meeting record (when extension pre-created it for live mode)
     // gravou_tela vai à parte: se a migração ainda não chegou ao banco, a
     // reunião é gravada sem ela (nunca perder a gravação por um campo extra).
-    const extra = gravouTela === null ? {} : { gravou_tela: gravouTela };
+    const extra = { ...(gravouTela === null ? {} : { gravou_tela: gravouTela }), ...trilhas };
     const salvar = async (comExtra: boolean) => {
       const campos = comExtra ? extra : {};
       if (existingMeetingId) {
@@ -149,8 +162,8 @@ Deno.serve(async (req) => {
         .single();
     };
     let res = await salvar(true);
-    if (res.error && /gravou_tela/.test(res.error.message ?? "")) {
-      console.warn("upload-recording: coluna gravou_tela ausente; salvando sem ela.");
+    if (res.error && /gravou_tela|faixa_/.test(res.error.message ?? "")) {
+      console.warn("upload-recording: coluna nova ausente (gravou_tela ou trilhas); salvando sem elas.");
       res = await salvar(false);
     }
     const meeting: { id: string } | null = res.data;
