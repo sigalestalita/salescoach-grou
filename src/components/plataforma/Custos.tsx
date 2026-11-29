@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useToast } from "@/hooks/use-toast";
 import {
-  APIS, CAMPOS_PRECO, PLANOS, comPadroes, dataLocal, intervaloDoPeriodo, MAX_DIAS_PERIODO, PERIODOS, premissasAtuais, projetar, resumir,
+  APIS, CAMPOS_PRECO, comparativoSoniox, DATA_SONIOX, PLANOS, precosTranscricao, comPadroes, dataLocal, intervaloDoPeriodo, MAX_DIAS_PERIODO, PERIODOS, premissasAtuais, projetar, resumir,
   type Api, type PeriodoChave, type Precos, type Premissas, type Uso,
 } from "@/lib/custos";
 
@@ -106,7 +106,10 @@ export function Custos() {
   const resumo = useMemo(() => (uso ? resumir(uso, precos, dias, recall && "segundos" in recall ? recall.segundos : null) : null), [uso, precos, dias, recall]);
   const atuais = useMemo(() => (resumo ? premissasAtuais(resumo.base) : null), [resumo]);
   const pr = premissas ?? atuais;
-  const projecao = useMemo(() => (resumo && pr ? projetar(pr, resumo.base, precos) : null), [resumo, pr, precos]);
+  // Daqui pra frente a transcrição é da Soniox: a projeção usa os preços dela.
+  const projecao = useMemo(() => (resumo && pr ? projetar(pr, resumo.base, precosTranscricao(precos, "soniox")) : null), [resumo, pr, precos]);
+  const projAssembly = useMemo(() => (resumo && pr ? projetar(pr, resumo.base, precosTranscricao(precos, "assemblyai")) : null), [resumo, pr, precos]);
+  const comparativo = useMemo(() => (uso ? comparativoSoniox(uso, precos) : null), [uso, precos]);
 
   const mes = 30 / Math.max(dias, 1);
   const rotuloPeriodo = carregado
@@ -232,6 +235,61 @@ export function Custos() {
                   ? `Recall: horas de robô da conta na Recall de ${diaMes(new Date(recall.desde))} a ${diaMes(new Date(new Date(recall.ate).getTime() - 1))} (dias inteiros, em UTC), divididas entre as empresas pelo tempo dos robôs de cada uma.`
                   : `Recall: tempo dos robôs registrado no Sales Coach${recall && "erro" in recall ? ` (a conta na Recall não respondeu: ${recall.erro})` : ""}.`}
               </p>
+              {comparativo && projecao && projAssembly && (
+                <>
+                  <h3 className="mb-1 mt-6 text-sm font-semibold">AssemblyAI × Soniox</h3>
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    A transcrição passou da AssemblyAI para a Soniox em {DATA_SONIOX.split("-").reverse().join("/")}. "Se fosse Soniox"
+                    reprecifica os mesmos minutos do período; a projeção usa as premissas abaixo (gravação da extensão em duas trilhas,
+                    vendedor e cliente, cada uma cobrada).
+                    {comparativo.pctSoniox > 0 && ` ${Math.round(comparativo.pctSoniox * 100)}% dos minutos do período já foram pela Soniox.`}
+                  </p>
+                  <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
+                    <Tile
+                      label={`Economia no período (${rotuloPeriodo})`}
+                      valor={brl(comparativo.economiaUsd)}
+                      detalhe={comparativo.real.total > 0 ? `${Math.round((comparativo.economiaUsd / comparativo.real.total) * 100)}% da transcrição` : undefined}
+                    />
+                    <Tile label="Economia por mês (projeção)" valor={brl(projAssembly.totalUsd - projecao.totalUsd)} detalhe={dolares(projAssembly.totalUsd - projecao.totalUsd)} />
+                    <Tile label="Economia por ano (projeção)" valor={brl((projAssembly.totalUsd - projecao.totalUsd) * 12)} />
+                  </div>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Transcrição</TableHead>
+                        <TableHead className="text-right">Uso no período</TableHead>
+                        <TableHead className="text-right">Gasto real</TableHead>
+                        <TableHead className="text-right">Se fosse Soniox</TableHead>
+                        <TableHead className="text-right">Por mês com AssemblyAI</TableHead>
+                        <TableHead className="text-right">Por mês com Soniox</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {([
+                        ["Depois da reunião (análise)", "gravacao", "assembly_gravacao"],
+                        ["Coach ao vivo", "aoVivo", "assembly_ao_vivo"],
+                      ] as const).map(([nome, k, api]) => (
+                        <TableRow key={k}>
+                          <TableCell className="font-medium">{nome}</TableCell>
+                          <TableCell className="text-right">{horas(comparativo.minutos[k])}</TableCell>
+                          <TableCell className="text-right">{brl(comparativo.real[k])}</TableCell>
+                          <TableCell className="text-right">{brl(comparativo.soniox[k])}</TableCell>
+                          <TableCell className="text-right">{brl(projAssembly.porApi[api])}</TableCell>
+                          <TableCell className="text-right font-medium">{brl(projecao.porApi[api])}</TableCell>
+                        </TableRow>
+                      ))}
+                      <TableRow>
+                        <TableCell className="font-semibold">Total</TableCell>
+                        <TableCell className="text-right">{horas(comparativo.minutos.gravacao + comparativo.minutos.aoVivo)}</TableCell>
+                        <TableCell className="text-right font-semibold">{brl(comparativo.real.total)}</TableCell>
+                        <TableCell className="text-right font-semibold">{brl(comparativo.soniox.total)}</TableCell>
+                        <TableCell className="text-right font-semibold">{brl(projAssembly.porApi.assembly_gravacao + projAssembly.porApi.assembly_ao_vivo)}</TableCell>
+                        <TableCell className="text-right font-semibold">{brl(projecao.porApi.assembly_gravacao + projecao.porApi.assembly_ao_vivo)}</TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                </>
+              )}
               <h3 className="mb-2 mt-6 text-sm font-semibold">Planos mensais</h3>
               <Table>
                 <TableHeader>
@@ -323,7 +381,8 @@ export function Custos() {
                 </div>
                 <p className="mt-3 text-xs text-muted-foreground">
                   As premissas começam com o uso real do período. O consumo de IA por minuto de reunião, as trilhas do coach ao vivo
-                  e o uso fora das reuniões (assistente, treinos, dica do dia) vêm do período escolhido.
+                  e o uso fora das reuniões (assistente, treinos, dica do dia) vêm do período escolhido. A transcrição vai a preço da
+                  Soniox, em uso desde {DATA_SONIOX.split("-").reverse().join("/")}.
                 </p>
               </div>
             )}

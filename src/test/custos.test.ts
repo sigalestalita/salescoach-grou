@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comPadroes, custoDaLinha, intervaloDoPeriodo, PRECOS_PADRAO, premissasAtuais, projetar, resumir, type Uso } from "@/lib/custos";
+import { comparativoSoniox, comPadroes, custoDaLinha, intervaloDoPeriodo, precosTranscricao, PRECOS_PADRAO, premissasAtuais, projetar, resumir, type Uso } from "@/lib/custos";
 
 const p = PRECOS_PADRAO;
 const linha = (o: Partial<Uso["uso"][number]>) => ({
@@ -169,5 +169,32 @@ describe("Claude", () => {
     expect(custoDaLinha(l("claude-haiku-5-5"), p3)).toEqual({ api: "gemini", usd: 0.6 });
     expect(custoDaLinha(l("claude-sonnet-5-5"), p3).usd).toBeCloseTo(12);
     expect(custoDaLinha(l("claude-opus-5-5"), p3).usd).toBeCloseTo(24);
+  });
+});
+
+describe("AssemblyAI × Soniox", () => {
+  const l = (o: Partial<Uso["uso"][number]>) => ({ org_id: "a", provedor: "assemblyai", operacao: "transcricao", modelo: "universal-2", chamadas: 1, tokens_entrada: 0, tokens_saida: 0, quantidade: 0, unidade: "minutos", ...o });
+  it("reprecifica a transcrição substituída e mantém a já feita pela Soniox", () => {
+    const uso: Uso = {
+      desde: "", empresas: [],
+      uso: [
+        l({ quantidade: 600 }), // 10 h de análise na AssemblyAI (0,17) → 1,70; na Soniox 1,00
+        l({ operacao: "live_transcricao", modelo: "u3-rt-pro", quantidade: 120 }), // 2 h ao vivo (0,45) → 0,90; Soniox 0,24
+        l({ provedor: "soniox", modelo: "stt-async-v6", quantidade: 60 }), // já Soniox: 0,10 nos dois
+        l({ modelo: "u3-rt-pro", quantidade: 600 }), // treino: fora do comparativo
+      ],
+    };
+    const c = comparativoSoniox(uso, p);
+    expect(c.minutos).toEqual({ gravacao: 660, aoVivo: 120 });
+    expect(c.real.total).toBeCloseTo(1.7 + 0.9 + 0.1);
+    expect(c.soniox.total).toBeCloseTo(1.0 + 0.24 + 0.1);
+    expect(c.economiaUsd).toBeCloseTo(2.7 - 1.34);
+    expect(c.pctSoniox).toBeCloseTo(60 / 780);
+  });
+  it("projeta a Soniox com duas trilhas por gravação", () => {
+    const s = precosTranscricao(p, "soniox");
+    expect(s.assembly_gravacao_hora).toBeCloseTo(0.2);
+    expect(s.assembly_ao_vivo_hora).toBeCloseTo(0.12);
+    expect(precosTranscricao(p, "assemblyai").assembly_gravacao_hora).toBeCloseTo(0.28);
   });
 });
