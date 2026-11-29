@@ -454,67 +454,68 @@
  * Liga com a classe .visual-minimal no <html> (src/lib/visual.ts); a moldura
  * (barra superior, palco, menus flutuantes) é src/components/ShellVidro.tsx.
  *
- * Vidro quente sobre uma foto de interior (Unsplash, GoodLifeConstruction):
- * tinta café, superfícies creme translúcidas com borda de luz, verde-petróleo
- * para o que vai bem e coral para o que pede atenção. Fonte Manrope.
+ * Cores do Sales Coach: fundo azul-marinho com brilhos de azul e
+ * azul-petróleo; barra superior e menus em vidro marinho com texto branco; o
+ * conteúdo num palco de vidro branco; marinho (quase preto) como cor de ação
+ * e o degradê marinho → azul da marca nos destaques. Fonte Manrope.
  * As variáveis que a marca da empresa troca em tempo de execução
  * (BrandingContext) levam !important para valer por cima delas.
  */
 html.visual-minimal:not(.dark) {
-  --background: 30 52% 93%;
-  --foreground: 17 11% 13%;
-  --card: 32 60% 95%;
-  --card-foreground: 17 11% 13%;
-  --popover: 30 52% 93%;
-  --popover-foreground: 17 11% 13%;
-  --primary: 16 17% 13% !important;
-  --primary-foreground: 30 100% 98% !important;
-  --brand-navy: 16 17% 13%;
-  --brand-accent: 166 83% 21% !important;
-  --secondary: 28 42% 88%;
-  --secondary-foreground: 17 11% 13%;
-  --muted: 28 42% 88%;
-  --muted-foreground: 22 14% 29%;
-  --accent: 28 45% 86%;
-  --accent-foreground: 17 11% 13%;
-  --destructive: 10 62% 40%;
-  --success: 166 83% 21%;
-  --warning: 39 100% 30%;
-  --info: 177 50% 22%;
-  --border: 27 26% 77%;
-  --input: 27 26% 72%;
-  --ring: 177 50% 19% !important;
+  --background: 214 33% 97%;
+  --foreground: 212 76% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 212 76% 12%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 212 76% 12%;
+  --primary: 212 76% 12% !important;
+  --primary-foreground: 0 0% 100% !important;
+  --brand-navy: 212 76% 12%;
+  --brand-accent: 214 74% 32% !important;
+  --secondary: 214 35% 94%;
+  --secondary-foreground: 212 76% 14%;
+  --muted: 214 35% 94%;
+  --muted-foreground: 215 18% 38%;
+  --accent: 214 50% 94%;
+  --accent-foreground: 212 76% 14%;
+  --destructive: 0 68% 46%;
+  --success: 152 60% 30%;
+  --warning: 34 90% 38%;
+  --info: 204 78% 36%;
+  --border: 214 28% 86%;
+  --input: 214 28% 82%;
+  --ring: 214 74% 40% !important;
   --radius: 1rem;
-  --temp-hot: 10 62% 40%;
-  --temp-warm: 39 100% 30%;
-  --temp-cold: 177 50% 24%;
-  --sidebar-background: 28 40% 90% !important;
-  --sidebar-primary: 16 17% 13% !important;
-  --sidebar-primary-foreground: 30 100% 98% !important;
-  --sidebar-ring: 177 50% 19% !important;
+  --temp-hot: 0 68% 46%;
+  --temp-warm: 34 90% 40%;
+  --temp-cold: 204 78% 40%;
+  --sidebar-background: 212 76% 12% !important;
+  --sidebar-primary: 214 74% 45% !important;
+  --sidebar-primary-foreground: 0 0% 100% !important;
+  --sidebar-ring: 214 74% 45% !important;
 
-  /* Receita do vidro */
-  --vg-rim: rgb(255 253 246 / 51%);
-  --vg-edge-light: rgb(255 254 247 / 84%);
-  --vg-edge-shade: rgb(57 40 28 / 19%);
-  --vg-gloss: rgb(255 251 242 / 45%);
-  --vg-frame: rgb(247 234 219 / 23%);
-  --vg-rail: rgb(241 222 206 / 48%);
-  --vg-card: rgb(250 242 232 / 46%);
-  --vg-card-light: rgb(255 251 245 / 34%);
-  --vg-raised: rgb(255 249 243 / 81%);
-  --vg-inner: rgb(255 250 245 / 37%);
-  --vg-surface: #f6ece2;
-  --vg-line: rgb(74 49 33 / 15%);
-  --vg-pick: #fff9f3;
-  --vg-teal: #09644f;
-  --vg-coral: #a43c27;
-  --vg-sombra: 35 21 14;
+  /* Receita do vidro (superfícies claras do palco) */
+  --vg-rim: rgb(255 255 255 / 72%);
+  --vg-edge-light: rgb(255 255 255 / 92%);
+  --vg-edge-shade: rgb(7 26 52 / 10%);
+  --vg-gloss: rgb(255 255 255 / 55%);
+  --vg-frame: rgb(246 249 253 / 92%);
+  --vg-rail: rgb(9 30 60 / 62%);
+  --vg-card: rgb(255 255 255 / 66%);
+  --vg-card-light: rgb(255 255 255 / 50%);
+  --vg-raised: rgb(255 255 255 / 94%);
+  --vg-inner: rgb(232 239 248 / 72%);
+  --vg-surface: #f6f9fc;
+  --vg-line: rgb(7 26 52 / 11%);
+  --vg-pick: #ffffff;
+  --vg-teal: #1f7a52;
+  --vg-coral: #d9483b;
+  --vg-sombra: 4 16 36;
 
   font-family: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 html.visual-minimal:not(.dark) body {
-  background: #ab8e76;
+  background: #071a34;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -522,16 +523,19 @@ html.visual-minimal .font-sans { font-family: inherit; }
 html.visual-minimal .font-bold, html.visual-minimal .font-extrabold { font-weight: 750; }
 html.visual-minimal .font-semibold { font-weight: 650; }
 
-/* ── Fundo: foto com véu quente ── */
+/* ── Fundo: marinho com brilhos de azul e azul-petróleo, granulado leve ── */
 .vg-fundo, .vg-app::after { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
 .vg-fundo {
-  background: #ab8e76 url("https://images.unsplash.com/photo-1771888703723-01d85da1dae1?auto=format&fit=crop&w=2400&q=70") center 60% / cover no-repeat;
-  filter: sepia(.22) saturate(.78) brightness(.86);
+  background:
+    radial-gradient(70rem 48rem at -8% -12%, rgb(21 73 141 / 85%), transparent 62%),
+    radial-gradient(56rem 44rem at 108% 108%, rgb(12 96 116 / 62%), transparent 62%),
+    radial-gradient(44rem 34rem at 78% 4%, rgb(56 120 210 / 34%), transparent 64%),
+    radial-gradient(40rem 30rem at 22% 92%, rgb(21 73 141 / 40%), transparent 66%),
+    #071a34;
 }
 .vg-app::after {
   content: "";
-  background: linear-gradient(116deg, rgb(73 48 37 / 35%), transparent 43%, rgb(162 101 63 / 24%) 76%, transparent 100%),
-    linear-gradient(0deg, rgb(53 33 25 / 34%), transparent 58%);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
 }
 .vg-app { position: relative; min-height: 100svh; color: hsl(var(--foreground)); }
 
@@ -550,6 +554,20 @@ html.visual-minimal .font-semibold { font-weight: 650; }
   backdrop-filter: blur(15px) saturate(1.35);
   -webkit-backdrop-filter: blur(15px) saturate(1.35);
 }
+/* Barra superior e menus: vidro marinho, texto branco. As variáveis valem
+ * para tudo o que está dentro deles. */
+.vg-top, .vg-dock, .vg-menu {
+  --foreground: 0 0% 100%;
+  --muted-foreground: 214 40% 82%;
+  --vg-rim: rgb(255 255 255 / 15%);
+  --vg-edge-light: rgb(255 255 255 / 22%);
+  --vg-edge-shade: rgb(0 0 0 / 28%);
+  --vg-gloss: rgb(255 255 255 / 7%);
+  --vg-inner: rgb(255 255 255 / 8%);
+  --vg-raised: rgb(255 255 255 / 16%);
+  --vg-line: rgb(255 255 255 / 13%);
+  color: #fff;
+}
 .vg-top {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 420px) minmax(0, 1fr);
   align-items: center; gap: 12px; min-height: 60px; border-radius: 999px; padding: 6px 9px 6px 10px;
@@ -557,8 +575,8 @@ html.visual-minimal .font-semibold { font-weight: 650; }
 .vg-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .vg-logo {
   width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 50%;
-  background: linear-gradient(180deg, #3a2e29, #1e1714);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 2px 7px rgb(var(--vg-sombra) / 25%);
+  background: linear-gradient(160deg, #15498d, #0b2a52);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 25%), 0 0 0 1px rgb(255 255 255 / 10%), 0 2px 7px rgb(var(--vg-sombra) / 35%);
 }
 .vg-logo img { width: 22px; height: 22px; object-fit: contain; }
 .vg-brand strong { display: block; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; font-weight: 800; line-height: 1.1; }
@@ -571,9 +589,9 @@ html.visual-minimal .font-semibold { font-weight: 650; }
 .vg-ask:hover, .vg-icon-button:hover { background: var(--vg-raised); }
 .vg-orb {
   flex: none; width: 26px; height: 26px; border-radius: 50%;
-  background: radial-gradient(ellipse at 32% 24%, #faf7fe 5%, #72ecf1 25%, transparent 58%),
-    radial-gradient(ellipse at 67% 54%, #e1b7f9, #815add 55%, #353467 79%);
-  box-shadow: inset 0 0 0 .75px rgb(246 245 255 / 75%), inset 0 -2px 5px #604db4, 0 0 0 3px rgb(91 70 115 / 13%), 0 2px 8px rgb(71 46 113 / 35%);
+  background: radial-gradient(ellipse at 32% 24%, #ffffff 5%, #8fd8ff 26%, transparent 58%),
+    radial-gradient(ellipse at 67% 54%, #7fb2ff, #2f6fd6 55%, #0b2a52 82%);
+  box-shadow: inset 0 0 0 .75px rgb(255 255 255 / 75%), inset 0 -2px 5px #1f4f9e, 0 0 0 3px rgb(143 216 255 / 14%), 0 2px 10px rgb(47 111 214 / 45%);
 }
 .vg-prompt { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; font-weight: 700; animation: vg-digita .7s steps(30, end) both; }
 @keyframes vg-digita { from { clip-path: inset(0 100% 0 0); } }
@@ -587,7 +605,8 @@ html.visual-minimal .font-semibold { font-weight: 650; }
 .vg-icon-button svg { width: 17px; height: 17px; stroke-width: 1.75; }
 .vg-icon-sm { min-width: 34px; min-height: 34px; }
 .vg-icon-sm svg { width: 15px; height: 15px; }
-.vg-conta { background: var(--vg-raised); }
+.vg-conta { background: #fff; color: #071a34; border-color: transparent; }
+.vg-conta:hover { background: #e8eff8 !important; }
 
 /* ── Palco de vidro ── */
 .vg-stage-wrap { position: relative; margin-top: 12px; display: flex; gap: 14px; align-items: flex-start; }
@@ -597,8 +616,8 @@ html.visual-minimal .font-semibold { font-weight: 650; }
   background: linear-gradient(148deg, var(--vg-gloss), transparent 19% 77%, rgb(255 251 242 / 22%)), var(--vg-frame);
   box-shadow: inset 1px 1px 1px var(--vg-edge-light), inset -1px -1px 1px var(--vg-edge-shade), inset 0 0 7px var(--vg-gloss),
     0 1px 3px rgb(var(--vg-sombra) / 17%), 0 22px 72px rgb(var(--vg-sombra) / 22%);
-  backdrop-filter: blur(14px) saturate(1.24);
-  -webkit-backdrop-filter: blur(14px) saturate(1.24);
+  backdrop-filter: blur(24px) saturate(1.3);
+  -webkit-backdrop-filter: blur(24px) saturate(1.3);
 }
 .vg-stage-scroll {
   height: max(560px, calc(100svh - 150px));
@@ -635,9 +654,10 @@ html.visual-minimal .font-semibold { font-weight: 650; }
   visibility: visible;
   transition: transform .36s cubic-bezier(.24, .89, .26, 1), width .36s cubic-bezier(.24, .89, .26, 1), height .36s cubic-bezier(.24, .89, .26, 1);
 }
+.vg-dock a[aria-current="page"], .vg-menu-nav a[aria-current="page"] { color: #071a34; }
 .vg-dock-tip {
   display: none; position: absolute; left: calc(100% + 8px); pointer-events: none; z-index: 2;
-  color: hsl(var(--foreground)); background: var(--vg-surface); padding: 6px 9px; border: 1px solid var(--vg-rim);
+  color: #071a34; background: #fff; padding: 6px 9px; border: 1px solid rgb(7 26 52 / 10%);
   border-radius: 8px; font-size: 11.5px; font-weight: 700; box-shadow: 0 3px 8px rgb(var(--vg-sombra) / 17%);
 }
 .vg-dock-side :is(a, button):is(:hover, :focus-visible) .vg-dock-tip { display: inline; }
@@ -671,7 +691,7 @@ html.visual-minimal .vg-stage h1 {
 html.visual-minimal .vg-stage h1 + p { margin-top: 8px; }
 html.visual-minimal h2, html.visual-minimal h3, html.visual-minimal h4 { letter-spacing: -.024em; }
 
-/* ── Cartões: vidro creme com borda de luz ── */
+/* ── Cartões: vidro branco com borda de luz ── */
 html.visual-minimal .bg-card, html.visual-minimal .glass-card {
   background: linear-gradient(144deg, var(--vg-card-light), transparent 66%), var(--vg-card);
   border-color: var(--vg-rim);
@@ -681,7 +701,7 @@ html.visual-minimal .rounded-lg.bg-card, html.visual-minimal .rounded-xl.bg-card
 html.visual-minimal .card-hover-glow:hover { transform: translateY(-1px); box-shadow: inset 0 1px 1px var(--vg-edge-light), inset 0 -1px 1px var(--vg-edge-shade), 0 12px 28px rgb(var(--vg-sombra) / 16%); }
 html.visual-minimal .bg-muted, html.visual-minimal .bg-secondary { background-color: var(--vg-inner); }
 
-/* Cartões de indicador: vidro; o primeiro (navy) vira o destaque verde-petróleo. */
+/* Cartões de indicador: vidro; o primeiro (navy) leva o degradê da marca. */
 html.visual-minimal .stat-card {
   background: linear-gradient(144deg, var(--vg-card-light), transparent 66%), var(--vg-card);
   color: hsl(var(--foreground));
@@ -689,9 +709,9 @@ html.visual-minimal .stat-card {
   box-shadow: inset 0 1px 1px var(--vg-edge-light), inset 0 -1px 1px var(--vg-edge-shade), 0 6px 18px rgb(var(--vg-sombra) / 9%);
 }
 html.visual-minimal .stat-card.tone-navy {
-  color: #fff; border-color: rgb(196 248 231 / 55%);
-  background: radial-gradient(ellipse at 5% -20%, #3a9381, transparent 68%), linear-gradient(145deg, #1e7461, #08443a);
-  box-shadow: inset 0 1px 2px rgb(214 252 240 / 45%), 0 6px 14px rgb(19 78 64 / 17%);
+  color: #fff; border-color: rgb(255 255 255 / 22%);
+  background: radial-gradient(ellipse at 5% -20%, #2f6fd6, transparent 66%), linear-gradient(145deg, #15498d, #071a34);
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / 30%), 0 8px 20px rgb(7 26 52 / 28%);
 }
 html.visual-minimal .stat-card:hover { transform: translateY(-1px); }
 html.visual-minimal .stat-brilho { display: none; }
@@ -700,14 +720,14 @@ html.visual-minimal .stat-icone {
   height: 30px; width: 30px; border-radius: 10px; color: inherit;
   background: var(--vg-inner); box-shadow: inset 0 1px 0 var(--vg-gloss);
 }
-html.visual-minimal .stat-card.tone-navy .stat-icone { background: rgb(235 255 247 / 16%); box-shadow: none; }
+html.visual-minimal .stat-card.tone-navy .stat-icone { background: rgb(255 255 255 / 14%); box-shadow: none; }
 html.visual-minimal .stat-valor { font-size: clamp(26px, 2.4vw, 36px); font-weight: 800; letter-spacing: -.052em; }
 html.visual-minimal .stat-dica { color: hsl(var(--muted-foreground)); font-weight: 600; }
-html.visual-minimal .stat-card.tone-navy .stat-dica { color: #e4f5ef; }
+html.visual-minimal .stat-card.tone-navy .stat-dica { color: rgb(255 255 255 / 78%); }
 
 /* ── Botões: pílulas ── */
 html.visual-minimal :is(button, a).inline-flex[class*="rounded-md"] { border-radius: 999px; }
-html.visual-minimal :is(button, a).bg-primary { background: hsl(16 17% 13%); color: #fffaf5; }
+html.visual-minimal :is(button, a).bg-primary { background: #071a34; color: #fff; }
 html.visual-minimal :is(button, a).bg-primary:hover { filter: brightness(1.18); }
 html.visual-minimal :is(button, a).border-input[class~="bg-background"] {
   background: var(--vg-raised); border-color: var(--vg-rim); box-shadow: inset 0 1px 0 var(--vg-gloss);
@@ -721,13 +741,13 @@ html.visual-minimal button[role="combobox"] {
 }
 html.visual-minimal :is(input, textarea)::placeholder { color: hsl(var(--muted-foreground) / .85); }
 
-/* Abas: segmento com o ativo café. */
+/* Abas: segmento com o ativo marinho. */
 html.visual-minimal [role="tablist"][class*="bg-muted"] {
   border-radius: 999px; padding: 3px; border: 1px solid var(--vg-rim);
   background: var(--vg-inner); box-shadow: inset 0 1px 0 var(--vg-gloss);
 }
 html.visual-minimal [role="tab"] { border-radius: 999px; font-weight: 700; }
-html.visual-minimal [role="tab"][data-state="active"] { background: hsl(16 17% 13%); color: #fffaf5; box-shadow: none; }
+html.visual-minimal [role="tab"][data-state="active"] { background: #071a34; color: #fff; box-shadow: none; }
 
 /* Tabelas */
 html.visual-minimal thead tr { background: var(--vg-inner); }
@@ -736,15 +756,15 @@ html.visual-minimal tbody tr { border-color: var(--vg-line); }
 /* Painéis que flutuam sobre o conteúdo (central de ajuda e assistente): vidro
  * denso e desfocado; translúcido como os cartões, o texto de trás aparecia. */
 html.visual-minimal .fixed.bg-card {
-  background: rgb(246 236 226 / 90%);
+  background: rgb(255 255 255 / 90%);
   backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4);
   border-color: var(--vg-rim);
   box-shadow: inset 0 1px 1px var(--vg-edge-light), 0 24px 70px rgb(var(--vg-sombra) / 32%);
 }
 
-/* O que abre por cima: creme com vidro. */
+/* O que abre por cima: branco com vidro. */
 html.visual-minimal .bg-popover {
-  background: rgb(246 236 226 / 88%); border-color: var(--vg-rim); border-radius: 14px;
+  background: rgb(255 255 255 / 90%); border-color: var(--vg-rim); border-radius: 14px;
   backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4);
   box-shadow: inset 0 1px 1px var(--vg-edge-light), 0 14px 40px rgb(var(--vg-sombra) / 25%);
 }
@@ -753,13 +773,13 @@ html.visual-minimal :is([role="dialog"], [role="alertdialog"])[class~="bg-backgr
   box-shadow: inset 0 1px 1px var(--vg-edge-light), 0 20px 80px rgb(var(--vg-sombra) / 38%);
 }
 html.visual-minimal .fixed.inset-0.bg-black\/80 {
-  background: rgb(30 21 17 / 43%); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+  background: rgb(4 16 36 / 45%); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
 }
 
-/* Gradientes da marca viram café; a central de ajuda acompanha. */
+/* Gradientes: o marinho → azul da marca. */
 html.visual-minimal .bg-brand-gradient,
 html.visual-minimal .tone-navy:not(.stat-card),
-html.visual-minimal .tone-blue:not(.stat-card) { background-image: linear-gradient(160deg, #3a2e29, #1e1714); }
+html.visual-minimal .tone-blue:not(.stat-card) { background-image: linear-gradient(135deg, #071a34 0%, #15498d 100%); }
 
 /* ── Telas menores ── */
 @media (max-width: 1060px) {
@@ -793,7 +813,8 @@ html.visual-minimal .tone-blue:not(.stat-card) { background-image: linear-gradie
   .vg-indicador[data-pronto="true"] { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .vg-top, .vg-dock, .vg-menu, .vg-stage, html.visual-minimal .bg-card, html.visual-minimal .stat-card:not(.tone-navy) {
-    background: var(--vg-surface); backdrop-filter: none; -webkit-backdrop-filter: none;
+  .vg-top, .vg-dock, .vg-menu { background: #0b2547; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .vg-stage, html.visual-minimal .bg-card, html.visual-minimal .stat-card:not(.tone-navy) {
+    background: #f6f9fc; backdrop-filter: none; -webkit-backdrop-filter: none;
   }
 }

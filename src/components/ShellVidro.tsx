@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 /**
- * Moldura do visual novo (em teste): vidro quente sobre uma foto.
+ * Moldura do visual novo (em teste): vidro nas cores do Sales Coach.
  *
  * Barra superior em pílula (marca, pergunta ao assistente, atalhos e conta),
  * o conteúdo num palco de vidro grande e dois menus flutuantes: o lateral,
