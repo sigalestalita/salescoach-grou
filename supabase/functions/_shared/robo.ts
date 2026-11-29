@@ -122,3 +122,45 @@ export function planejar(eventos: EventoAgenda[], robos: RoboExistente[], modo: 
   }
   return acoes;
 }
+
+// ── Uma reunião por chamada ─────────────────────────────────────────────────
+//
+// O robô e a extensão podem gravar a mesma chamada: o vendedor clica em Gravar
+// pelo ícone da extensão com o robô já na sala, ou a extensão não acha o robô a
+// tempo. Quando o robô termina, a gravação dele entra na reunião que já existe
+// para a chamada, em vez de abrir outra com outra análise.
+
+export interface ReuniaoCandidata {
+  id: string;
+  status: string;
+  meeting_bot_id: string | null;
+  calendar_event_id: string | null;
+  meeting_url: string | null;
+}
+
+/** Reunião sem gravação útil ainda: o robô entra como a gravação dela. */
+export const ESPERA_GRAVACAO = ["ao_vivo", "erro"];
+
+/**
+ * A reunião desta chamada, para o robô que acabou: a que a extensão abriu
+ * ligada a ele (coach ao vivo) ou, sem ela, uma do mesmo vendedor para o mesmo
+ * evento da agenda ou o mesmo link, ainda sem robô. `reunioes` vem da mais
+ * nova para a mais antiga.
+ */
+export function reuniaoDaChamada<T extends ReuniaoCandidata>(
+  reunioes: T[],
+  robo: { id: string; calendar_event_id: string | null; meeting_url: string },
+  chavesDe: (url: string) => string[],
+): T | null {
+  const ligada = reunioes.find((m) => m.meeting_bot_id === robo.id);
+  if (ligada) return ligada;
+  const doRobo = chavesDe(robo.meeting_url);
+  return reunioes.find((m) => {
+    if (m.meeting_bot_id) return false;
+    const daReuniao = m.meeting_url ? chavesDe(m.meeting_url) : [];
+    const mesmoLink = daReuniao.some((k) => doRobo.includes(k));
+    // Links conhecidos e diferentes: outra sala, mesmo com o mesmo evento.
+    if (daReuniao.length > 0 && doRobo.length > 0 && !mesmoLink) return false;
+    return (!!robo.calendar_event_id && m.calendar_event_id === robo.calendar_event_id) || mesmoLink;
+  }) ?? null;
+}
