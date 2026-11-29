@@ -1114,13 +1114,17 @@
     return res;
   }
 
-  async function liveTokens(mid, channels) {
+  // Sessão ao vivo: o servidor escolhe o serviço (Soniox ou AssemblyAI) e
+  // devolve uma chave temporária por trilha. Soniox: url e config (a primeira
+  // mensagem do WebSocket) vêm do servidor, que decide modelo e vocabulário.
+  let liveProvedor = 'assemblyai';
+  async function liveSessao(mid, channels) {
     const res = await authed('/functions/v1/live-session', {
-      method: 'POST', body: JSON.stringify({ action: 'start', meetingId: mid, channels }),
+      method: 'POST', body: JSON.stringify({ action: 'start', meetingId: mid, channels, provedores: ['soniox', 'assemblyai'] }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.tokens) throw new Error(data.error || `transcrição indisponível (${res.status})`);
-    return data.tokens;
+    return { provedor: data.provedor === 'soniox' ? 'soniox' : 'assemblyai', url: data.url, config: data.config, tokens: data.tokens };
   }
 
   function lineHtml(who, text, pt) {
@@ -1199,9 +1203,21 @@
     }
   }
 
-  function openChannel(mid, who, stream, token, attempt = 0) {
+  /** Uma fala terminou (fim de turno na AssemblyAI, <end> na Soniox). */
+  function falaConcluida(mid, who, text) {
+    liveLines.push({ who, text });
+    if (liveLines.length > 60) liveLines.shift();
+    renderLive(null);
+    if (text.length > 2) saveSegment(mid, who, text);
+    if (who === 'vendedor') falaDoVendedor(text);
+  }
+
+  function openChannel(mid, who, stream, sessao, attempt = 0) {
     const ch = liveChannels[who] || (liveChannels[who] = { who, stream, attempts: 0 });
     ch.attempts = attempt;
+    ch.provedor = sessao.provedor;
+    liveProvedor = sessao.provedor;
+    const token = sessao.tokens[who];
 
     // Áudio: PCM16 16 kHz mono, só desta trilha.
     if (!ch.ctx) {
@@ -1211,10 +1227,17 @@
       ligarPcm(ch);
     }
 
-    const ws = new WebSocket(`${AAI_WS}&token=${encodeURIComponent(token)}`);
+    const soniox = sessao.provedor === 'soniox';
+    // Soniox: a chave temporária vai na lista de protocolos (o navegador não
+    // manda cabeçalho) e a configuração é a primeira mensagem.
+    const ws = soniox
+      ? new WebSocket(sessao.url, ['soniox-api-key', token])
+      : new WebSocket(`${AAI_WS}&token=${encodeURIComponent(token)}`);
     ws.binaryType = 'arraybuffer';
     ch.ws = ws;
+    ch.final = '';
     ws.onopen = () => {
+      if (soniox) { try { ws.send(JSON.stringify(sessao.config)); } catch {} }
       ch.attempts = 0;
       ch.down = false;
       if (!Object.values(liveChannels).some((c) => c.down)) setAlert('reconectando', null);
@@ -1223,18 +1246,27 @@
     ws.onmessage = (ev) => {
       try {
         const m = JSON.parse(ev.data);
+        if (soniox) {
+          if (m.error_code) { console.warn(`Sales Coach: Soniox (${who})`, m.error_code, m.error_type, m.error_message); return; }
+          // Tokens finais chegam uma vez só; <end> fecha a fala.
+          let parcial = '';
+          for (const t of m.tokens || []) {
+            if (t.text === '<end>') {
+              const text = ch.final.replace(/\s+/g, ' ').trim();
+              ch.final = '';
+              if (text) falaConcluida(mid, who, text);
+            } else if (t.is_final) ch.final += t.text;
+            else parcial += t.text;
+          }
+          const vivo = (ch.final + parcial).replace(/\s+/g, ' ').trim();
+          if (vivo) renderLive({ who, text: vivo });
+          return;
+        }
         if (m.type !== 'Turn') return;
         const text = (m.transcript || '').trim();
         if (!text) return;
-        if (m.end_of_turn) {
-          liveLines.push({ who, text });
-          if (liveLines.length > 60) liveLines.shift();
-          renderLive(null);
-          if (text.length > 2) saveSegment(mid, who, text);
-          if (who === 'vendedor') falaDoVendedor(text);
-        } else {
-          renderLive({ who, text });
-        }
+        if (m.end_of_turn) falaConcluida(mid, who, text);
+        else renderLive({ who, text });
       } catch {}
     };
     ws.onclose = (ev) => {
@@ -1247,8 +1279,8 @@
       setTimeout(async () => {
         if (liveStopping) return;
         try {
-          const tokens = await liveTokens(mid, [who]);
-          openChannel(mid, who, stream, tokens[who], ch.attempts + 1);
+          const nova = await liveSessao(mid, [who]);
+          openChannel(mid, who, stream, nova, ch.attempts + 1);
         } catch (e) {
           console.warn('Sales Coach: reconexão falhou', e);
           ch.attempts += 1;
@@ -1295,8 +1327,8 @@
     liveStartedAt = Date.now();
     const channels = Object.keys(streams).filter((k) => streams[k] && streams[k].getAudioTracks().length);
     if (!channels.length) throw new Error('sem áudio para transcrever');
-    const tokens = await liveTokens(mid, channels);
-    for (const who of channels) openChannel(mid, who, streams[who], tokens[who]);
+    const sessao = await liveSessao(mid, channels);
+    for (const who of channels) openChannel(mid, who, streams[who], sessao);
     if (!channels.includes('cliente')) {
       // O aviso "Não estou ouvindo o cliente" já está no painel.
     }
@@ -1426,7 +1458,8 @@
     coachPendente = null;
     const channels = Object.keys(liveChannels);
     for (const ch of Object.values(liveChannels)) {
-      try { ch.ws && ch.ws.readyState === 1 && ch.ws.send(JSON.stringify({ type: 'Terminate' })); } catch {}
+      // Fim do áudio: Soniox espera um quadro de texto vazio; AssemblyAI, Terminate.
+      try { ch.ws && ch.ws.readyState === 1 && ch.ws.send(ch.provedor === 'soniox' ? '' : JSON.stringify({ type: 'Terminate' })); } catch {}
       try { ch.ws && ch.ws.close(); } catch {}
       try { ch.processor && ch.processor.disconnect(); } catch {}
       try { ch.source && ch.source.disconnect(); } catch {}
@@ -1444,7 +1477,7 @@
     if (meetingId && channels.length && liveStartedAt) {
       const seconds = Math.round((Date.now() - liveStartedAt) / 1000);
       authed('/functions/v1/live-session', {
-        method: 'POST', body: JSON.stringify({ action: 'finish', meetingId, seconds, channels }),
+        method: 'POST', body: JSON.stringify({ action: 'finish', meetingId, seconds, channels, provedor: liveProvedor }),
       }).catch(() => {});
       liveStartedAt = 0;
     }
