@@ -7,6 +7,7 @@ import { useBranding } from "@/contexts/BrandingContext";
 import { Button } from "@/components/ui/button";
 import { Eye, CircleHelp, Palette, Pencil, Puzzle, X } from "lucide-react";
 import { trocarVisual, useVisual } from "@/lib/visual";
+import { ShellVidro } from "@/components/ShellVidro";
 import { usePlatformAdmin } from "@/hooks/usePlatformAdmin";
 import { DemoBanner, DemoEndedScreen, isDemoOver, useDemoEndsAt } from "@/components/AccountNotices";
 import { exitSupport } from "@/lib/support";
@@ -35,25 +36,42 @@ export function AppLayout({ children }: AppLayoutProps) {
   const { branding } = useBranding();
   const demoEndsAt = useDemoEndsAt();
   const extensaoVelha = useExtensionLogin(support ? null : user?.id ?? null);
+  const visual = useVisual();
 
   // Demonstração vencida: o operador da plataforma ainda entra para ver ou
   // configurar; para a empresa, a conta fica bloqueada.
   if (!support && isDemoOver(demoEndsAt)) return <DemoEndedScreen onSignOut={signOut} />;
+
+  const faixas = (support || demoEndsAt || extensaoVelha) ? (
+    <>
+      {support && <SupportBanner orgName={support.orgName} until={support.until} canEdit={support.canEdit} />}
+      {demoEndsAt && <DemoBanner endsAt={demoEndsAt} />}
+      {extensaoVelha && <ExtensaoDesatualizadaBanner {...extensaoVelha} />}
+    </>
+  ) : null;
+  // Novidades: não no modo suporte nem antes de trocar a senha do primeiro acesso.
+  const novidades = !support && user && role && !user.user_metadata?.must_change_password
+    ? <NovidadesPopup userId={user.id} role={role} contaCriadaEm={user.created_at} />
+    : null;
+
+  // Visual novo (em teste): moldura de vidro com menus flutuantes.
+  if (visual === "minimal") {
+    return (
+      <HelpHub>
+        {novidades}
+        <ShellVidro faixas={faixas}>{children}</ShellVidro>
+      </HelpHub>
+    );
+  }
 
   return (
     <SidebarProvider>
       <HelpHub>
         <div className="flex min-h-screen w-full">
           <AppSidebar />
-          {/* Visual novo: o menu fica no fundo cinza e o conteúdo num painel branco (variante "inset"). */}
-          <div className="painel-conteudo flex min-w-0 flex-1 flex-col peer-data-[variant=inset]:min-h-[calc(100svh-theme(spacing.4))] peer-data-[variant=inset]:bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[state=collapsed]:peer-data-[variant=inset]:ml-2 md:peer-data-[variant=inset]:rounded-2xl md:peer-data-[variant=inset]:border">
-            {support && <SupportBanner orgName={support.orgName} until={support.until} canEdit={support.canEdit} />}
-            {demoEndsAt && <DemoBanner endsAt={demoEndsAt} />}
-            {extensaoVelha && <ExtensaoDesatualizadaBanner {...extensaoVelha} />}
-            {/* Novidades: não no modo suporte nem antes de trocar a senha do primeiro acesso. */}
-            {!support && user && role && !user.user_metadata?.must_change_password && (
-              <NovidadesPopup userId={user.id} role={role} contaCriadaEm={user.created_at} />
-            )}
+          <div className="flex min-w-0 flex-1 flex-col">
+            {faixas}
+            {novidades}
             <header className="flex h-16 items-center justify-between px-4 pt-1 md:px-8">
               <div className="flex items-center gap-3">
                 <SidebarTrigger className="rounded-xl text-muted-foreground hover:bg-card hover:text-foreground" />

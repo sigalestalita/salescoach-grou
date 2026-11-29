@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Visual da interface. "minimal" é o visual novo, em teste: neutro, monocromático,
- * fonte Inter, menu lateral claro e conteúdo num painel branco. Fica guardado
+ * Visual da interface. "minimal" é o visual novo, em teste: vidro quente sobre
+ * uma foto, fonte Manrope, menus flutuantes (src/components/ShellVidro.tsx). Fica guardado
  * no navegador de cada pessoa; ?visual=minimal ou ?visual=classico no endereço
  * liga ou desliga (dá para mandar o link para alguém testar).
  */
@@ -10,7 +10,7 @@ export type Visual = "classico" | "minimal";
 
 const CHAVE = "sc-visual";
 const EVENTO = "sc-visual";
-const FONTE = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap";
+const FONTE = "https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&display=swap";
 
 let atual: Visual = "classico";
 
@@ -31,7 +31,7 @@ export function aplicarVisual(v: Visual) {
   atual = v;
   const html = document.documentElement;
   html.classList.toggle("visual-minimal", v === "minimal");
-  // A Inter só carrega para quem está no visual novo.
+  // A Manrope só carrega para quem está no visual novo.
   if (v === "minimal" && !document.getElementById("fonte-visual-minimal")) {
     const link = document.createElement("link");
     link.id = "fonte-visual-minimal";
