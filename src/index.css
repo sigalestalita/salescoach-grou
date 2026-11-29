@@ -449,3 +449,206 @@
   }
   .brand-glow { transform: translate(-50%, -50%) !important; }
 }
+
+/* ===== Visual novo (em teste) =====
+ * Liga com a classe .visual-minimal no <html> (src/lib/visual.ts).
+ *
+ * Neutro e em vidro: um fundo ambiente fosco (manchas difusas de cinza
+ * azulado, areia e lavanda, com granulado leve) e, por cima, o menu e o
+ * painel de conteúdo em vidro desfocado. Cartões translúcidos com brilho de
+ * borda no topo e sombras em camadas; menus suspensos e diálogos também em
+ * vidro. Preto é a cor de ação; cor só onde diz algo (quente, frio, queda).
+ *
+ * Desfoque só no painel, no menu e no que abre por cima (popover, diálogo):
+ * nos cartões é só translucidez, para a lista de agendas não pesar.
+ * As variáveis que a marca da empresa troca em tempo de execução
+ * (BrandingContext) levam !important para valer por cima delas.
+ */
+html.visual-minimal:not(.dark) {
+  --background: 0 0% 100%;
+  --foreground: 240 6% 10%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 6% 10%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 6% 10%;
+  --primary: 240 6% 10% !important;
+  --primary-foreground: 0 0% 98% !important;
+  --brand-navy: 240 6% 10%;
+  --brand-accent: 240 4% 34% !important;
+  --secondary: 240 5% 95%;
+  --secondary-foreground: 240 6% 12%;
+  --muted: 240 5% 95%;
+  --muted-foreground: 240 4% 44%;
+  --accent: 240 5% 94%;
+  --accent-foreground: 240 6% 10%;
+  --border: 240 6% 90%;
+  --input: 240 6% 88%;
+  --ring: 240 4% 60% !important;
+  --radius: 0.875rem;
+  --success: 152 56% 34%;
+  --sidebar-background: 240 8% 95% !important;
+  --sidebar-foreground: 240 6% 12%;
+  --sidebar-primary: 240 6% 10% !important;
+  --sidebar-primary-foreground: 0 0% 98% !important;
+  --sidebar-accent: 0 0% 100%;
+  --sidebar-accent-foreground: 240 6% 10%;
+  --sidebar-border: 240 6% 88%;
+  --sidebar-ring: 240 4% 60% !important;
+
+  /* Vidro */
+  --vidro: 0 0% 100%;
+  --vidro-borda: 0 0% 100% / 0.75;
+  --vidro-linha: 240 10% 20% / 0.07;
+  --sombra-vidro: 0 1px 0 0 hsl(0 0% 100% / 0.9) inset, 0 0 0 1px hsl(var(--vidro-linha)),
+    0 1px 2px hsl(240 10% 10% / 0.04), 0 10px 30px -14px hsl(240 10% 10% / 0.14);
+  --sombra-flutuante: 0 1px 0 0 hsl(0 0% 100% / 0.9) inset, 0 0 0 1px hsl(var(--vidro-linha)),
+    0 2px 6px hsl(240 10% 10% / 0.05), 0 24px 60px -20px hsl(240 10% 10% / 0.28);
+
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Fundo ambiente: fixo, fosco, com granulado bem leve. */
+html.visual-minimal:not(.dark) body {
+  letter-spacing: -0.006em;
+  font-feature-settings: "cv11" on, "ss01" on, "ss03" on;
+  background-color: hsl(240 9% 94.5%);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+    radial-gradient(55rem 38rem at -5% -10%, hsl(214 55% 80% / 0.9), transparent 62%),
+    radial-gradient(48rem 36rem at 105% 5%, hsl(26 55% 84% / 0.9), transparent 60%),
+    radial-gradient(60rem 42rem at 55% 115%, hsl(256 40% 84% / 0.85), transparent 62%),
+    radial-gradient(36rem 30rem at 30% 55%, hsl(190 30% 90% / 0.6), transparent 65%);
+  background-attachment: fixed;
+}
+html.visual-minimal .font-sans { font-family: inherit; }
+
+/* Títulos mais leves e justos; negrito vira semi. */
+html.visual-minimal h1 { font-size: 1.625rem; line-height: 2rem; font-weight: 600; letter-spacing: -0.028em; }
+html.visual-minimal h2, html.visual-minimal h3, html.visual-minimal h4 { letter-spacing: -0.016em; }
+html.visual-minimal .font-bold, html.visual-minimal .font-extrabold { font-weight: 600; }
+
+/* Menu lateral: transparente sobre o fundo; item ativo em vidro. A moldura
+ * do menu (variante inset) pintaria o fundo de cinza sólido: fica transparente. */
+html.visual-minimal .group\/sidebar-wrapper { background: transparent !important; }
+html.visual-minimal [data-sidebar="sidebar"] { background: transparent; }
+html.visual-minimal [data-mobile="true"][data-sidebar="sidebar"],
+html.visual-minimal [data-sidebar="sidebar"][data-mobile="true"] {
+  background: hsl(0 0% 100% / 0.7);
+  backdrop-filter: blur(28px) saturate(170%);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+}
+html.visual-minimal [data-sidebar="menu-button"][data-active="true"] {
+  background: linear-gradient(180deg, hsl(0 0% 100% / 0.95), hsl(0 0% 100% / 0.7));
+  box-shadow: var(--sombra-vidro);
+  font-weight: 500;
+}
+html.visual-minimal [data-sidebar="menu-button"]:not([data-active="true"]):hover { background: hsl(0 0% 100% / 0.45); }
+
+/* Vendas / Gestão: trilho de vidro, indicador branco. */
+html.visual-minimal .sidebar-pill {
+  background: hsl(240 8% 20% / 0.06);
+  box-shadow: inset 0 1px 2px hsl(240 10% 10% / 0.06);
+}
+html.visual-minimal .sidebar-pill > button {
+  text-transform: none; letter-spacing: -0.005em; font-size: 13px; font-weight: 500;
+  color: hsl(var(--sidebar-foreground) / 0.55);
+}
+html.visual-minimal .sidebar-pill > button[data-on="true"] { color: hsl(var(--sidebar-foreground)); }
+html.visual-minimal .sidebar-pill > i { background: hsl(0 0% 100%); box-shadow: var(--sombra-vidro); }
+
+/* Painel de conteúdo: vidro desfocado sobre o fundo ambiente. */
+html.visual-minimal .painel-conteudo {
+  background: linear-gradient(180deg, hsl(0 0% 100% / 0.5), hsl(0 0% 100% / 0.34)) !important;
+  backdrop-filter: blur(32px) saturate(160%);
+  -webkit-backdrop-filter: blur(32px) saturate(160%);
+  border-color: hsl(0 0% 100% / 0.8) !important;
+  box-shadow: 0 1px 0 0 hsl(0 0% 100% / 0.95) inset, 0 0 0 1px hsl(240 10% 20% / 0.05),
+    0 30px 80px -40px hsl(240 15% 20% / 0.35);
+}
+
+/* Cartões: translúcidos, com brilho no topo e sombra em camadas. */
+html.visual-minimal .bg-card {
+  background: linear-gradient(180deg, hsl(0 0% 100% / 0.82), hsl(0 0% 100% / 0.58));
+  border-color: transparent;
+  box-shadow: var(--sombra-vidro);
+}
+html.visual-minimal .glass-card { box-shadow: var(--sombra-vidro); }
+html.visual-minimal .card-hover-glow:hover { transform: translateY(-1px); box-shadow: var(--sombra-flutuante); }
+
+/* Cartões de indicador: vidro, número grande em preto, reflexo diagonal. */
+html.visual-minimal .stat-card {
+  background: linear-gradient(180deg, hsl(0 0% 100% / 0.9), hsl(0 0% 100% / 0.6));
+  color: hsl(var(--foreground));
+  border-radius: 1.125rem;
+  box-shadow: var(--sombra-vidro);
+}
+html.visual-minimal .stat-card:hover { transform: translateY(-1px); box-shadow: var(--sombra-flutuante); }
+html.visual-minimal .stat-brilho {
+  inset: 0; height: auto; width: auto; border-radius: 0; filter: none;
+  background: linear-gradient(115deg, hsl(0 0% 100% / 0.55) 0%, hsl(0 0% 100% / 0) 38%);
+}
+html.visual-minimal .stat-rotulo { color: hsl(var(--muted-foreground)); font-size: 13px; }
+html.visual-minimal .stat-icone {
+  background: linear-gradient(180deg, hsl(0 0% 100%), hsl(240 6% 97%));
+  color: hsl(var(--foreground) / 0.7);
+  box-shadow: var(--sombra-vidro);
+  height: 2rem; width: 2rem; border-radius: 0.625rem;
+}
+html.visual-minimal .stat-valor { font-weight: 500; letter-spacing: -0.035em; font-size: 34px; }
+html.visual-minimal .stat-dica { color: hsl(var(--muted-foreground)); }
+
+/* Botão principal: preto com volume (brilho em cima, sombra embaixo). */
+html.visual-minimal :is(button, a).bg-primary {
+  background-image: linear-gradient(180deg, hsl(240 5% 24%), hsl(240 6% 9%));
+  box-shadow: 0 1px 0 0 hsl(0 0% 100% / 0.16) inset, 0 0 0 1px hsl(240 6% 6%),
+    0 2px 4px hsl(240 10% 10% / 0.18), 0 8px 18px -8px hsl(240 10% 10% / 0.45);
+}
+html.visual-minimal :is(button, a).bg-primary:hover { background-image: linear-gradient(180deg, hsl(240 5% 30%), hsl(240 6% 14%)); }
+
+/* Botão contornado e campos: vidro claro. */
+html.visual-minimal :is(button, a).border-input[class~="bg-background"],
+html.visual-minimal input[class~="bg-background"],
+html.visual-minimal textarea[class~="bg-background"],
+html.visual-minimal button[role="combobox"][class~="bg-background"] {
+  background: hsl(0 0% 100% / 0.7);
+  border-color: hsl(240 8% 20% / 0.1);
+  box-shadow: 0 1px 0 0 hsl(0 0% 100% / 0.9) inset, 0 1px 2px hsl(240 10% 10% / 0.04);
+}
+
+/* O que abre por cima: vidro desfocado. */
+html.visual-minimal .bg-popover,
+html.visual-minimal [role="dialog"][class~="bg-background"],
+html.visual-minimal [role="alertdialog"][class~="bg-background"] {
+  background: hsl(0 0% 100% / 0.78);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-color: hsl(0 0% 100% / 0.6);
+  box-shadow: var(--sombra-flutuante);
+}
+html.visual-minimal .fixed.inset-0.bg-black\/80 {
+  background: hsl(240 10% 10% / 0.18);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* Gradientes da marca viram grafite com volume. */
+html.visual-minimal .bg-brand-gradient,
+html.visual-minimal .tone-navy:not(.stat-card),
+html.visual-minimal .tone-blue:not(.stat-card) {
+  background-image: linear-gradient(160deg, hsl(240 5% 22%), hsl(240 6% 8%));
+}
+
+/* Sem suporte a desfoque, ou com transparência reduzida no sistema: sólido. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html.visual-minimal .painel-conteudo { background: hsl(0 0% 99%) !important; }
+  html.visual-minimal .bg-popover,
+  html.visual-minimal [role="dialog"][class~="bg-background"],
+  html.visual-minimal [role="alertdialog"][class~="bg-background"] { background: hsl(0 0% 100%); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html.visual-minimal .painel-conteudo { background: hsl(0 0% 99%) !important; backdrop-filter: none; }
+  html.visual-minimal .bg-card, html.visual-minimal .stat-card { background: hsl(0 0% 100%); }
+  html.visual-minimal .bg-popover,
+  html.visual-minimal [role="dialog"][class~="bg-background"],
+  html.visual-minimal [role="alertdialog"][class~="bg-background"] { background: hsl(0 0% 100%); backdrop-filter: none; }
+}
