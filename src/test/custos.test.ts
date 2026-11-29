@@ -156,3 +156,13 @@ describe("planos mensais", () => {
     expect(a.totalComPlanosUsd).toBeCloseTo(a.totalUsd + 60);
   });
 });
+
+describe("Claude", () => {
+  it("precifica Claude pela tabela da Anthropic, sem fator do gateway", () => {
+    const p3 = comPadroes({ gateway_fator: 2 });
+    const l = (modelo: string) => ({ org_id: "a", provedor: "anthropic", operacao: "analise", modelo, chamadas: 1, tokens_entrada: 1e6, tokens_saida: 1e6, quantidade: 1, unidade: "analise" });
+    expect(custoDaLinha(l("claude-haiku-5-5"), p3)).toEqual({ api: "gemini", usd: 0.6 });
+    expect(custoDaLinha(l("claude-sonnet-5-5"), p3).usd).toBeCloseTo(12);
+    expect(custoDaLinha(l("claude-opus-5-5"), p3).usd).toBeCloseTo(24);
+  });
+});

@@ -30,11 +30,13 @@ import {
 } from "../_shared/tenant.ts";
 import { docMatchesArea, knowledgeAreaFor, loadMeetingTypeContext, loadTemplate, meetingTypeRules } from "../_shared/analysis-template.ts";
 import { dicaRepetida, historicoAnterior, vaiChamarIa } from "../_shared/liveCoach.ts";
+import { chamarIa, custoEstimado } from "../_shared/ia.ts";
 
-const LOVABLE_KEY = Deno.env.get("LOVABLE_API_KEY")!;
-// Mesmo modelo da análise, comprovadamente aceito pelo gateway. LIVE_COACH_MODEL
-// permite trocar sem deploy.
+// LIVE_COACH_MODEL troca o modelo sem deploy: "claude-haiku-5-5" usa a API da
+// Anthropic (rápido e barato para a dica); um modelo do gateway segue pela
+// Lovable. O de reserva entra quando o Claude não responde (_shared/ia.ts).
 const LIVE_COACH_MODEL = Deno.env.get("LIVE_COACH_MODEL") ?? "google/gemini-2.5-flash";
+const LIVE_COACH_FALLBACK_MODEL = "google/gemini-2.5-flash";
 
 const TRANSCRIPT_WINDOW = 24;   // conversa recente, em detalhe (~2 a 4 minutos)
 const HISTORY_LIMIT = 400;      // falas da reunião lidas para saber o que já foi respondido
@@ -365,56 +367,40 @@ ${kbStr || "(sem documentos relacionados)"}
 ${itemsStr ? `## Portfólio cadastrado\n${itemsStr}` : ""}
 ${typeContext.trim() ? `\n## ${meetingTypeRules(typeContext).trim().replace(/^REGRAS DESTE TIPO DE REUNIÃO/, "Regras deste tipo de reunião")}\nIsso vale também para a base de conhecimento, o portfólio e as ofertas: o que estiver fora do escopo deste tipo não vira orientação.` : ""}`;
 
-    const chamaIa = (semRaciocinio: boolean) => fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${LOVABLE_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: LIVE_COACH_MODEL,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: user },
-        ],
-        response_format: { type: "json_object" },
-        temperature: 0.4,
-        // A dica é curta e precisa sair logo: raciocínio longo só atrasa.
-        ...(semRaciocinio ? { reasoning_effort: "none" } : {}),
-      }),
+    const ia = await chamarIa({
+      modelo: LIVE_COACH_MODEL,
+      reserva: LIVE_COACH_FALLBACK_MODEL,
+      system,
+      mensagens: [{ role: "user", content: user }],
+      json: true,
+      // A dica é curta e precisa sair logo: raciocínio longo só atrasa.
+      rapido: true,
+      temperatura: 0.4,
     });
-    let aiRes = await chamaIa(true);
-    // Gateway sem o parâmetro: repete no formato antigo em vez de ficar sem dica.
-    if (aiRes.status === 400) {
-      console.warn("live-coach: gateway recusou reasoning_effort, repetindo sem:", (await aiRes.clone().text()).slice(0, 300));
-      aiRes = await chamaIa(false);
-    }
     marca("ia");
 
-    if (!aiRes.ok) {
-      const t = await aiRes.text();
-      console.error("AI gateway error", aiRes.status, t);
-      return json(req, { error: "ai_failed", status: aiRes.status }, 500);
+    if (!ia.ok) {
+      console.error("AI error", ia.provedor, ia.status, ia.erro);
+      return json(req, { error: "ai_failed", status: ia.status }, 500);
     }
-
-    const ai = await aiRes.json();
 
     await logUsage(admin, {
       orgId,
       userId: meeting.seller_id,
       meetingId,
       operation: "live_coach",
-      provider: "lovable-gateway",
-      model: LIVE_COACH_MODEL,
-      inputTokens: ai.usage?.prompt_tokens ?? 0,
-      outputTokens: ai.usage?.completion_tokens ?? 0,
+      provider: ia.provedor,
+      model: ia.modelo,
+      inputTokens: ia.entrada,
+      outputTokens: ia.saida,
       quantity: 1,
       unit: "dica",
-      estimatedCost:
-        (ai.usage?.prompt_tokens ?? 0) * 0.0000003 +
-        (ai.usage?.completion_tokens ?? 0) * 0.0000025,
+      estimatedCost: custoEstimado(ia),
     });
 
-    const content = ai.choices?.[0]?.message?.content ?? "{}";
+    const content = ia.texto || "{}";
     let tip: any;
-    try { tip = JSON.parse(content); } catch { tip = {}; }
+    try { tip = JSON.parse(content.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim()); } catch { tip = {}; }
     const traducoes = paraTraduzir.length && Array.isArray(tip.traducoes)
       ? tip.traducoes.slice(0, paraTraduzir.length).map((t: unknown) => String(t ?? "").slice(0, 800))
       : undefined;
