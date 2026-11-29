@@ -11,8 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useToast } from "@/hooks/use-toast";
 import {
-  APIS, CAMPOS_PRECO, comparativoSoniox, DATA_SONIOX, PLANOS, precosTranscricao, comPadroes, dataLocal, intervaloDoPeriodo, MAX_DIAS_PERIODO, PERIODOS, premissasAtuais, projetar, resumir,
-  type Api, type PeriodoChave, type Precos, type Premissas, type Uso,
+  APIS, CAMPOS_PRECO, comparativoSoniox, DATA_SONIOX, margem, PLANOS, precosTranscricao, comPadroes, dataLocal, intervaloDoPeriodo, MAX_DIAS_PERIODO, PERIODOS, premissasAtuais, projetar, resumir,
+  type AoVivoDiag, type Api, type PeriodoChave, type Precos, type Premissas, type Uso,
 } from "@/lib/custos";
 
 /**
@@ -46,11 +46,11 @@ function usoDaApi(api: Api, v: number) {
   return horas(v);
 }
 
-function Tile({ label, valor, detalhe }: { label: string; valor: string; detalhe?: string }) {
+function Tile({ label, valor, detalhe, negativo }: { label: string; valor: string; detalhe?: string; negativo?: boolean }) {
   return (
     <div className="rounded-xl border bg-card p-4">
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tracking-tight">{valor}</div>
+      <div className={`mt-1 text-2xl font-semibold tracking-tight${negativo ? " text-destructive" : ""}`}>{valor}</div>
       {detalhe && <div className="mt-0.5 text-xs text-muted-foreground">{detalhe}</div>}
     </div>
   );
@@ -65,6 +65,9 @@ export function Custos() {
   const [carregado, setCarregado] = useState<{ desde: Date; ate: Date; dias: number } | null>(null);
   const [uso, setUso] = useState<Uso | null>(null);
   const [recall, setRecall] = useState<RecallConta>(null);
+  const [aoVivo, setAoVivo] = useState<AoVivoDiag | null>(null);
+  // Preço e impostos da simulação (começam nos salvos em "Preços usados no cálculo").
+  const [venda, setVenda] = useState<{ preco: string; impostos: string } | null>(null);
   const [precos, setPrecos] = useState<Precos>(comPadroes(null));
   const [precosAtualizados, setPrecosAtualizados] = useState<string | null>(null);
   const [rascunho, setRascunho] = useState<Record<string, string>>({});
@@ -82,17 +85,19 @@ export function Custos() {
     setCarregando(true);
     setErro(null);
     try {
-      const r = await call<{ uso: Uso; recall?: RecallConta; precos: Record<string, unknown> | null; precos_atualizados_em: string | null }>({
+      const r = await call<{ uso: Uso; recall?: RecallConta; ao_vivo?: AoVivoDiag | null; precos: Record<string, unknown> | null; precos_atualizados_em: string | null }>({
         action: "custos", desde: intervalo.desde.toISOString(), ate: intervalo.ate.toISOString(),
       });
       setUso(r.uso);
       setRecall(r.recall ?? null);
+      setAoVivo(r.ao_vivo ?? null);
       setCarregado(intervalo);
       const p = comPadroes(r.precos);
       setPrecos(p);
       setRascunho(Object.fromEntries(Object.entries(p).map(([k, v]) => [k, String(v)])));
       setPrecosAtualizados(r.precos_atualizados_em);
       setPremissas(null);
+      setVenda(null);
     } catch (e) {
       setErro((e as Error).message);
     } finally {
@@ -110,6 +115,16 @@ export function Custos() {
   const projecao = useMemo(() => (resumo && pr ? projetar(pr, resumo.base, precosTranscricao(precos, "soniox")) : null), [resumo, pr, precos]);
   const projAssembly = useMemo(() => (resumo && pr ? projetar(pr, resumo.base, precosTranscricao(precos, "assemblyai")) : null), [resumo, pr, precos]);
   const comparativo = useMemo(() => (uso ? comparativoSoniox(uso, precos) : null), [uso, precos]);
+  const lerNumero = (v: string | undefined, padrao: number) => {
+    const n = Number(String(v ?? "").replace(",", "."));
+    return v != null && v.trim() !== "" && Number.isFinite(n) && n >= 0 ? n : padrao;
+  };
+  const precosVenda = useMemo(() => ({
+    ...precos,
+    preco_usuario_brl: lerNumero(venda?.preco, precos.preco_usuario_brl),
+    impostos_pct: lerNumero(venda?.impostos, precos.impostos_pct),
+  }), [precos, venda]);
+  const resultado = useMemo(() => (projecao && pr ? margem(projecao, pr, precosVenda) : null), [projecao, pr, precosVenda]);
 
   const mes = 30 / Math.max(dias, 1);
   const rotuloPeriodo = carregado
@@ -235,6 +250,19 @@ export function Custos() {
                   ? `Recall: horas de robô da conta na Recall de ${diaMes(new Date(recall.desde))} a ${diaMes(new Date(new Date(recall.ate).getTime() - 1))} (dias inteiros, em UTC), divididas entre as empresas pelo tempo dos robôs de cada uma.`
                   : `Recall: tempo dos robôs registrado no Sales Coach${recall && "erro" in recall ? ` (a conta na Recall não respondeu: ${recall.erro})` : ""}.`}
               </p>
+              {aoVivo && aoVivo.reunioes > 0 && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Coach ao vivo: {horas(aoVivo.minutos_transmitidos)} transmitidas em {inteiro(aoVivo.reunioes)} reuniões. Cada reunião
+                  transmite duas trilhas (vendedor e cliente), cobradas separadamente
+                  {aoVivo.com_duracao.minutos_reuniao > 0 &&
+                    `: nas ${inteiro(aoVivo.com_duracao.reunioes)} com duração registrada, ${horas(aoVivo.com_duracao.minutos_reuniao)} de reunião viraram ${horas(aoVivo.com_duracao.minutos_transmitidos)} transmitidas (${(aoVivo.com_duracao.minutos_transmitidos / aoVivo.com_duracao.minutos_reuniao).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}×)`}
+                  .
+                  {aoVivo.sem_duracao.reunioes > 0 &&
+                    ` ${horas(aoVivo.sem_duracao.minutos_transmitidos)} foram em ${inteiro(aoVivo.sem_duracao.reunioes)} reuniões sem duração registrada (sem gravação ou análise).`}
+                  {aoVivo.acima.reunioes > 0 &&
+                    ` ${inteiro(aoVivo.acima.reunioes)} reuniões transmitiram mais que as duas trilhas: ${horas(aoVivo.acima.minutos_excedentes)} a mais.`}
+                </p>
+              )}
               {comparativo && projecao && projAssembly && (
                 <>
                   <h3 className="mb-1 mt-6 text-sm font-semibold">AssemblyAI × Soniox</h3>
@@ -346,7 +374,7 @@ export function Custos() {
                   <h3 className="flex items-center gap-2 text-sm font-semibold"><Calculator className="h-4 w-4" /> Projeção mensal</h3>
                   <div className="flex items-center gap-2">
                     {resumo.base.estimada && <Badge variant="outline">Sem uso no período: base estimada</Badge>}
-                    <Button variant="ghost" size="sm" onClick={() => setPremissas(null)} disabled={!premissas}>
+                    <Button variant="ghost" size="sm" onClick={() => { setPremissas(null); setVenda(null); }} disabled={!premissas && !venda}>
                       <RotateCcw className="mr-1 h-3.5 w-3.5" /> Voltar ao uso atual
                     </Button>
                   </div>
@@ -379,6 +407,58 @@ export function Custos() {
                   <Tile label="Por ano" valor={brl(projecao.totalComPlanosUsd * 12)} />
                   <Tile label="Horas de reunião / mês" valor={inteiro(projecao.minutosMes / 60)} />
                 </div>
+                {resultado && (
+                  <div className="mt-5 border-t pt-4">
+                    <div className="mb-3 flex flex-wrap items-end gap-3">
+                      <h4 className="mr-auto text-sm font-semibold">Receita e margem</h4>
+                      <div className="w-40 space-y-1">
+                        <Label className="text-xs text-muted-foreground">Preço por usuário / mês (R$)</Label>
+                        <Input inputMode="decimal" value={venda?.preco ?? String(precos.preco_usuario_brl)}
+                          onChange={(e) => setVenda((v) => ({ preco: e.target.value, impostos: v?.impostos ?? String(precos.impostos_pct) }))} />
+                      </div>
+                      <div className="w-32 space-y-1">
+                        <Label className="text-xs text-muted-foreground">Impostos e taxas (%)</Label>
+                        <Input inputMode="decimal" value={venda?.impostos ?? String(precos.impostos_pct)}
+                          onChange={(e) => setVenda((v) => ({ preco: v?.preco ?? String(precos.preco_usuario_brl), impostos: e.target.value }))} />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                      <Tile
+                        label="Receita por mês"
+                        valor={reais(resultado.receita)}
+                        detalhe={`${inteiro(pr.usuarios)} × ${reais(precosVenda.preco_usuario_brl)} · impostos ${reais(resultado.impostos)}`}
+                      />
+                      <Tile
+                        label="Lucro por mês"
+                        valor={reais(resultado.lucro)}
+                        negativo={resultado.lucro < 0}
+                        detalhe={resultado.margem != null
+                          ? `margem de ${(resultado.margem * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% · por ano ${reais(resultado.lucro * 12)}`
+                          : "sem receita"}
+                      />
+                      <Tile
+                        label="Preço para empatar"
+                        valor={reais(resultado.precoEmpate)}
+                        detalhe="por usuário / mês, com os impostos"
+                      />
+                      <Tile
+                        label="Ponto de equilíbrio"
+                        valor={resultado.horasEmpate == null
+                          ? "não fecha"
+                          : resultado.horasEmpate === Infinity
+                            ? "sem limite"
+                            : `${resultado.horasEmpate.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} h`}
+                        negativo={resultado.horasEmpate == null}
+                        detalhe={`de reunião por usuário / mês · nas premissas: ${resultado.horasPorUsuario.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`}
+                      />
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Cada hora de reunião custa {reais(projecao.porMinutoUsd * 60 * precos.cambio)} (robô, transcrição, coach ao vivo e IA, nas
+                      proporções acima). Acima do ponto de equilíbrio, o usuário custa mais do que paga. O preço e os impostos daqui são só
+                      para simular; para guardar, mude em "Preços usados no cálculo".
+                    </p>
+                  </div>
+                )}
                 <p className="mt-3 text-xs text-muted-foreground">
                   As premissas começam com o uso real do período. O consumo de IA por minuto de reunião, as trilhas do coach ao vivo
                   e o uso fora das reuniões (assistente, treinos, dica do dia) vêm do período escolhido. A transcrição vai a preço da
