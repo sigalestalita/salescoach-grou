@@ -135,8 +135,7 @@ const MENU_BUTTON_CLASS =
 // Visual novo (em teste): menu claro, item ativo em cinza.
 const MENU_BUTTON_CLASS_MINIMAL =
   "h-9 px-3 text-[13.5px] font-medium text-sidebar-foreground/70 " +
-  "hover:bg-sidebar-accent hover:text-sidebar-foreground " +
-  "data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-foreground data-[active=true]:font-medium";
+  "hover:text-sidebar-foreground data-[active=true]:text-sidebar-foreground";
 
 const GROUP_LABEL_CLASS =
   "px-3 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-sidebar-foreground/45";
@@ -234,9 +233,9 @@ export function AppSidebar() {
           type="button"
           onClick={toggleSidebar}
           title={collapsed ? "Expandir menu" : "Recolher menu"}
-          className={`flex w-full items-center gap-2.5 rounded-2xl p-1.5 text-left transition-colors ${minimal ? "hover:bg-sidebar-accent" : "hover:bg-white/[.06]"} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-1`}
+          className={`flex w-full items-center gap-2.5 rounded-2xl p-1.5 text-left transition-colors ${minimal ? "hover:bg-white/50" : "hover:bg-white/[.06]"} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-1`}
         >
-          <div className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${minimal ? "bg-foreground" : "bg-white/[.08] ring-1 ring-white/10"}`}>
+          <div className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${minimal ? "bg-gradient-to-b from-zinc-700 to-zinc-950 shadow-[inset_0_1px_0_hsl(0_0%_100%/.18),0_6px_14px_-6px_hsl(240_10%_10%/.5)]" : "bg-white/[.08] ring-1 ring-white/10"}`}>
             <img src={branding.logo_url ?? markWhite} alt={branding.product_name} className="h-6 w-6 object-contain" />
           </div>
           {!collapsed && (
@@ -285,9 +284,9 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="px-3 pb-3 pt-2">
-        <div className={`flex items-center gap-2.5 rounded-2xl p-2 ring-1 ${minimal ? "bg-background ring-sidebar-border" : "bg-white/[.06] ring-white/[.06]"} group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:ring-0`}>
+        <div className={`flex items-center gap-2.5 rounded-2xl p-2 ring-1 ${minimal ? "bg-white/60 ring-white/80 shadow-[0_1px_2px_hsl(240_10%_10%/.04),0_10px_30px_-14px_hsl(240_10%_10%/.14)] backdrop-blur-xl" : "bg-white/[.06] ring-white/[.06]"} group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:ring-0`}>
           <Avatar className="h-9 w-9 shrink-0 rounded-full">
-            <AvatarFallback className={`rounded-full text-[11.5px] font-semibold ${minimal ? "bg-sidebar-accent text-sidebar-foreground" : "bg-gradient-to-br from-sidebar-primary to-sidebar-accent text-white"}`}>
+            <AvatarFallback className={`rounded-full text-[11.5px] font-semibold ${minimal ? "bg-gradient-to-b from-white to-zinc-100 text-sidebar-foreground ring-1 ring-black/5" : "bg-gradient-to-br from-sidebar-primary to-sidebar-accent text-white"}`}>
               {initials}
             </AvatarFallback>
           </Avatar>

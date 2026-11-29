@@ -46,7 +46,7 @@ export function AppLayout({ children }: AppLayoutProps) {
         <div className="flex min-h-screen w-full">
           <AppSidebar />
           {/* Visual novo: o menu fica no fundo cinza e o conteúdo num painel branco (variante "inset"). */}
-          <div className="flex min-w-0 flex-1 flex-col peer-data-[variant=inset]:min-h-[calc(100svh-theme(spacing.4))] peer-data-[variant=inset]:bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[state=collapsed]:peer-data-[variant=inset]:ml-2 md:peer-data-[variant=inset]:rounded-2xl md:peer-data-[variant=inset]:border">
+          <div className="painel-conteudo flex min-w-0 flex-1 flex-col peer-data-[variant=inset]:min-h-[calc(100svh-theme(spacing.4))] peer-data-[variant=inset]:bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[state=collapsed]:peer-data-[variant=inset]:ml-2 md:peer-data-[variant=inset]:rounded-2xl md:peer-data-[variant=inset]:border">
             {support && <SupportBanner orgName={support.orgName} until={support.until} canEdit={support.canEdit} />}
             {demoEndsAt && <DemoBanner endsAt={demoEndsAt} />}
             {extensaoVelha && <ExtensaoDesatualizadaBanner {...extensaoVelha} />}
