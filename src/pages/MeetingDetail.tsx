@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Play, Target, Thermometer, Clock, MessageSquare, Mic, Link, ChevronDown, Download, BrainCircuit, CheckCircle2, BookOpen, ShoppingCart, AlertTriangle, TrendingUp, Video, ExternalLink, ChevronUp, HelpCircle, Info, Share2 } from "lucide-react";
+import { ArrowLeft, Play, Target, Thermometer, HeartPulse, Clock, MessageSquare, Mic, Link, ChevronDown, Download, BrainCircuit, CheckCircle2, BookOpen, ShoppingCart, AlertTriangle, TrendingUp, Video, ExternalLink, ChevronUp, HelpCircle, Info, Share2 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Tables } from "@/integrations/supabase/types";
@@ -16,7 +16,7 @@ import { LiveMeetingPanel } from "@/components/LiveMeetingPanel";
 import { ShareControls } from "@/components/ShareControls";
 import { CrmMeetingCard } from "@/components/CrmMeetingCard";
 import { temperatureLabels, useOrgConfig } from "@/hooks/useOrgConfig";
-import { FRAMEWORK_GRID, methodologyOf } from "@/lib/methodology";
+import { FRAMEWORK_GRID, methodologyOf, tomDoNivel } from "@/lib/methodology";
 import type { Attendee } from "@/lib/calendar";
 import { RecordingPlayer } from "@/components/RecordingPlayer";
 
@@ -197,16 +197,12 @@ const MeetingDetail = () => {
   const rawAnalysis = analysis?.raw_analysis as any;
 
   // Faixas de todas as metodologias e playbooks; as da padrão prevalecem.
-  const tempLabels = { ...config.allLevelLabels, ...temperatureLabels(config.temperatureLevels) };
+  const tempLabels = { ...temperatureLabels(method.levels), ...config.allLevelLabels, ...temperatureLabels(config.temperatureLevels) };
 
-  // Cartão de temperatura em cor cheia, do frio ao quente.
-  const tempColors: Record<string, string> = {
-    congelado: "tone-slate",
-    frio: "tone-sky",
-    morno: "tone-amber",
-    quente: "tone-coral",
-    muito_quente: "tone-coral",
-  };
+  // Cartão de temperatura (ou saúde do cliente, no playbook) em cor cheia,
+  // pela posição do nível na escala da metodologia da análise.
+  const isPlaybook = method.mode === "playbook";
+  const tempTone = tomDoNivel(meeting.temperature, method.levels, method.mode);
 
   return (
     <div className="space-y-6">
@@ -567,12 +563,14 @@ const MeetingDetail = () => {
               </CardContent>
             </Card>
 
-            <Card className={meeting.temperature ? `border-0 text-white ${tempColors[meeting.temperature]}` : ""}>
+            <Card className={meeting.temperature ? `border-0 text-white ${tempTone}` : ""}>
               <CardHeader className="pb-2">
                 <CardTitle className={`text-sm flex items-center gap-2 ${meeting.temperature ? "text-white/85" : ""}`}>
-                  <Thermometer className="h-4 w-4" />
-                  Temperatura
-                  <MetricTooltip text="Classificação NATO/BANT: Congelado = sem perfil para o negócio; Frio = sem demanda clara; Morno = necessidade sem urgência; Quente = prontos para venda em até 90 dias; Muito Quente = venda imediata." />
+                  {isPlaybook ? <HeartPulse className="h-4 w-4" /> : <Thermometer className="h-4 w-4" />}
+                  {isPlaybook ? "Saúde do cliente" : "Temperatura"}
+                  <MetricTooltip text={isPlaybook
+                    ? "Saúde do cliente pela escala do playbook, do maior risco ao saudável."
+                    : "Classificação NATO/BANT: Congelado = sem perfil para o negócio; Frio = sem demanda clara; Morno = necessidade sem urgência; Quente = prontos para venda em até 90 dias; Muito Quente = venda imediata."} />
                 </CardTitle>
               </CardHeader>
               <CardContent>
