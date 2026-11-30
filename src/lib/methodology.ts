@@ -189,3 +189,32 @@ export const FRAMEWORK_GRID: Record<number, string> = {
   2: "grid gap-4 md:grid-cols-2",
   3: "grid gap-4 md:grid-cols-3",
 };
+
+const TOM_VENDAS: Record<string, string> = {
+  congelado: "tone-slate",
+  frio: "tone-sky",
+  morno: "tone-amber",
+  quente: "tone-coral",
+  muito_quente: "tone-coral",
+};
+
+/**
+ * Cor cheia do cartão de temperatura (vendas) ou de saúde do cliente
+ * (playbook). As escalas vão do pior para o melhor (ou do frio para o quente),
+ * então a posição do nível decide a cor: no playbook, risco em coral, meio em
+ * âmbar, saudável em verde; em vendas, do frio ao quente. Nível fora da escala
+ * fica em ardósia: o cartão tem texto branco e não pode ficar sem fundo.
+ */
+export function tomDoNivel(
+  key: string | null | undefined,
+  levels: { key: string }[],
+  mode: "vendas" | "playbook",
+): string {
+  if (!key) return "tone-slate";
+  if (mode === "vendas" && TOM_VENDAS[key]) return TOM_VENDAS[key];
+  const idx = levels.findIndex((l) => l.key === key);
+  if (idx < 0) return "tone-slate";
+  const pos = levels.length > 1 ? idx / (levels.length - 1) : 0.5;
+  if (mode === "playbook") return pos < 1 / 3 ? "tone-coral" : pos < 2 / 3 ? "tone-amber" : "tone-teal";
+  return pos < 0.25 ? "tone-slate" : pos < 0.5 ? "tone-sky" : pos < 0.75 ? "tone-amber" : "tone-coral";
+}
