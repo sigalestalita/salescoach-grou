@@ -295,6 +295,22 @@ const Agendas = () => {
     }
   };
 
+  // Refaz só a análise com a transcrição já salva (ex.: mudou o tipo de agenda).
+  // Não apaga nada antes: a análise atual fica até a nova chegar.
+  const handleReanalyzeOnly = async (meeting: Meeting) => {
+    const { error } = await supabase.functions.invoke("analyze-meeting", {
+      body: { meetingId: meeting.id, reusarTranscricao: true },
+    });
+    if (error) {
+      const motivo = await (error as { context?: Response }).context?.json?.()
+        .then((b: { error?: string }) => b?.error).catch(() => null);
+      toast({ title: "Não deu para refazer a análise", description: motivo || error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Análise refeita com a mesma transcrição", description: "Fica pronta em instantes, com o tipo de agenda atual." });
+    fetchMeetings();
+  };
+
   const handleReanalyze = async (meeting: Meeting) => {
     // Ainda ao vivo: quem decide é o servidor (espera o robô ou usa a
     // transcrição do coach ao vivo), sem apagar nada antes.
@@ -781,6 +797,12 @@ const Agendas = () => {
                           <RotateCcw className="h-4 w-4 mr-2" />
                           Refazer análise
                         </DropdownMenuItem>
+                        {meeting.status === "completo" && (
+                          <DropdownMenuItem onClick={() => handleReanalyzeOnly(meeting)}>
+                            <RotateCcw className="h-4 w-4 mr-2" />
+                            Refazer só a análise
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem
                           className="text-destructive"
                           onClick={() => {

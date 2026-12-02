@@ -383,7 +383,9 @@ async function transcricaoAoVivo(supabase: any, meetingId: string) {
   };
 }
 
-async function processMeeting(meetingId: string, manualTranscript: string | null) {
+// reusarTranscricao: refaz só a análise com a transcrição já salva da reunião (ex.: o
+// tipo de agenda mudou depois). Não baixa nem transcreve a gravação de novo.
+async function processMeeting(meetingId: string, manualTranscript: string | null, reusarTranscricao = false) {
   const supabase = adminClient();
 
   const { data: meeting, error: meetingError } = await supabase
@@ -501,8 +503,20 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
     }
   };
 
+  let reaproveitada = false;
   try {
-    if (manualTranscript && manualTranscript.trim().length > 0) {
+    if (reusarTranscricao) {
+      const { data: salva } = await supabase.from("transcriptions")
+        .select("full_text, speakers").eq("meeting_id", meetingId)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (!salva?.full_text?.trim()) throw new Error("Esta reunião não tem transcrição salva. Use Refazer análise.");
+      transcript = salva.full_text;
+      speakers = salva.speakers ?? null;
+      reaproveitada = true;
+    }
+    if (reaproveitada) {
+      // Transcrição já salva: segue direto para a análise.
+    } else if (manualTranscript && manualTranscript.trim().length > 0) {
       transcript = manualTranscript.trim();
     } else if (meeting.youtube_url) {
       await supabase.from("meetings").update({ status: "baixando" }).eq("id", meetingId);
@@ -601,7 +615,7 @@ async function processMeeting(meetingId: string, manualTranscript: string | null
     }
 
     // Consumo de transcrição, em minutos (a do coach ao vivo já foi contada).
-    if (!manualTranscript && !usouAoVivo) {
+    if (!manualTranscript && !usouAoVivo && !reaproveitada) {
       await logUsage(supabase, {
         orgId,
         userId: meeting.seller_id,
@@ -824,7 +838,7 @@ Deno.serve(async (req) => {
     const ctx = internal ? null : await getCaller(req);
     const admin = ctx?.admin ?? adminClient();
 
-    const { meetingId, manualTranscript } = await req.json();
+    const { meetingId, manualTranscript, reusarTranscricao } = await req.json();
 
     if (!meetingId) {
       return json(req, { error: "meetingId is required" }, 400);
@@ -851,7 +865,14 @@ Deno.serve(async (req) => {
     // Sem gravação: se o robô ainda vai entregá-la (chega alguns minutos depois
     // que a chamada acaba, e a análise começa sozinha), não mexe na reunião. Se
     // não vem gravação, a análise usa a transcrição do coach ao vivo, quando há.
-    if (!manualTranscript?.trim() && !meeting.file_url && !meeting.youtube_url) {
+    // Refazer só a análise: precisa da transcrição salva; a gravação não importa.
+    if (reusarTranscricao) {
+      const { data: salva } = await admin.from("transcriptions")
+        .select("id").eq("meeting_id", meetingId).limit(1).maybeSingle();
+      if (!salva) {
+        return json(req, { error: "Esta reunião não tem transcrição salva. Use Refazer análise.", code: "sem_transcricao" }, 409);
+      }
+    } else if (!manualTranscript?.trim() && !meeting.file_url && !meeting.youtube_url) {
       const { data: robo } = meeting.meeting_bot_id
         ? await admin.from("meeting_bots").select("status").eq("id", meeting.meeting_bot_id).maybeSingle()
         : { data: null };
@@ -874,12 +895,12 @@ Deno.serve(async (req) => {
     await assertQuota(admin, meeting.org_id, "analise", 1);
 
     await admin.from("meetings").update({
-      status: "transcrevendo",
+      status: reusarTranscricao ? "analisando" : "transcrevendo",
       error_message: null,
     }).eq("id", meetingId);
 
     EdgeRuntime.waitUntil(
-      processMeeting(meetingId, manualTranscript || null).catch((err) => {
+      processMeeting(meetingId, manualTranscript || null, !!reusarTranscricao).catch((err) => {
         console.error("Background processing failed:", err);
         const msg = err instanceof Error ? err.message : "Erro inesperado no processamento.";
         adminClient().from("meetings").update({
