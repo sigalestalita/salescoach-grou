@@ -106,19 +106,50 @@ export async function getCaller(req: Request): Promise<CallerContext> {
     };
   }
 
-  if (!profile?.org_id) {
-    throw new HttpError(403, "Usuário sem organização. Solicite um convite ao administrador.");
-  }
+  // Empresa ativa = profiles.org_id; o vínculo de verdade é user_roles (uma
+  // pessoa pode ser de mais de uma empresa). Se a ativa ficou vazia ou aponta
+  // para uma empresa sem vínculo, mas a pessoa é de outra, ativa essa e segue:
+  // gravação, robô e análise nunca se perdem por causa da empresa ativa.
+  let orgId: string | null = profile?.org_id ?? null;
+  let teamId: string | null = profile?.team_id ?? null;
+  const papelNa = async (id: string) =>
+    (await admin.from("user_roles").select("role").eq("user_id", user.id).eq("org_id", id).maybeSingle()).data;
+  const statusDa = async (id: string) =>
+    (await admin.from("organizations").select("status, demo_ends_at").eq("id", id).maybeSingle()).data;
 
   // Cargo e status da organização não dependem um do outro: em série eram duas
   // idas ao banco na frente de toda chamada, e isso aparecia na fala do treino.
-  const [{ data: roleRow }, { data: org }] = await Promise.all([
-    admin.from("user_roles").select("role").eq("user_id", user.id).eq("org_id", profile.org_id).maybeSingle(),
-    // Organização suspensa, cancelada ou com a demonstração vencida não executa
-    // trabalho novo. A leitura continua pela RLS; aqui só passam as funções que
-    // gastam ou escrevem.
-    admin.from("organizations").select("status, demo_ends_at").eq("id", profile.org_id).maybeSingle(),
-  ]);
+  let [roleRow, org] = orgId ? await Promise.all([papelNa(orgId), statusDa(orgId)]) : [null, null];
+
+  if (!orgId || !roleRow) {
+    const { data: vinculos } = await admin.from("user_roles")
+      .select("org_id, role, team_id").eq("user_id", user.id);
+    // Prefere uma empresa ativa; entre as ativas, a primeira por id (estável).
+    const candidatas = ((vinculos ?? []) as { org_id: string; role: string; team_id: string | null }[])
+      .filter((v) => v.org_id && v.org_id !== orgId)
+      .sort((a, b) => a.org_id.localeCompare(b.org_id));
+    let escolhida: { org_id: string; role: string; team_id: string | null } | null = null;
+    let orgEscolhida: typeof org = null;
+    for (const v of candidatas) {
+      const o = await statusDa(v.org_id);
+      if (o && ["trial", "active", "past_due"].includes(o.status)) { escolhida = v; orgEscolhida = o; break; }
+      if (!escolhida) { escolhida = v; orgEscolhida = o; }
+    }
+    if (escolhida) {
+      orgId = escolhida.org_id;
+      teamId = escolhida.team_id ?? null;
+      roleRow = { role: escolhida.role };
+      org = orgEscolhida;
+      // Grava como ativa, para o app e as próximas chamadas já virem certos.
+      const { error: perfilErr } = await admin.from("profiles")
+        .upsert({ user_id: user.id, org_id: orgId, team_id: teamId }, { onConflict: "user_id" });
+      if (perfilErr) console.error("getCaller: não ativou a empresa do usuário", perfilErr.message);
+    }
+  }
+
+  if (!orgId) {
+    throw new HttpError(403, "Usuário sem organização. Solicite um convite ao administrador.");
+  }
 
   if (!org || !["trial", "active", "past_due"].includes(org.status)) {
     throw new HttpError(402, "Conta suspensa. Fale com o administrador da plataforma.", "ORG_INACTIVE");
@@ -130,9 +161,9 @@ export async function getCaller(req: Request): Promise<CallerContext> {
   return {
     userId: user.id,
     email: user.email ?? null,
-    orgId: profile.org_id,
+    orgId,
     role: (roleRow?.role as AppRole) ?? null,
-    teamId: profile.team_id ?? null,
+    teamId,
     admin,
   };
 }
