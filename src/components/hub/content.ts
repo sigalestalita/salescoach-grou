@@ -360,7 +360,7 @@ export const ARTICLES: HelpArticle[] = [
         items: [
           "Enviado → Baixando → Transcrevendo → Analisando → Completo. Leva alguns minutos.",
           "Erro: abra a reunião e clique em Tentar novamente. Travado: processando há mais de 30 minutos; tente de novo.",
-          "No menu ⋮ da agenda: Editar, Refazer análise ou Apagar.",
+          "No menu ⋮ da agenda: Editar, Refazer análise (transcreve a gravação de novo), Refazer só a análise (usa a transcrição salva; ex.: depois de mudar o tipo de agenda) ou Apagar.",
         ],
       },
       {
