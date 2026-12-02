@@ -21,6 +21,23 @@ const SemOrganizacao = () => {
   const { toast } = useToast();
   const [convites, setConvites] = useState<{ token: string; empresa: string }[]>([]);
   const [aceitando, setAceitando] = useState<string | null>(null);
+  // Empresas em que a conta já tem papel (se a ativa ficou inválida, entra por aqui).
+  const [empresas, setEmpresas] = useState<{ org_id: string; nome: string }[]>([]);
+
+  useEffect(() => {
+    supabase.rpc("minhas_empresas").then(({ data }) => setEmpresas(data ?? []));
+  }, []);
+
+  const entrar = async (orgId: string) => {
+    setAceitando(orgId);
+    const { error } = await supabase.rpc("trocar_empresa", { _org_id: orgId });
+    if (error) {
+      toast({ title: "Não foi possível entrar na empresa", description: error.message, variant: "destructive" });
+      setAceitando(null);
+      return;
+    }
+    window.location.href = "/agendas";
+  };
 
   useEffect(() => {
     supabase.functions.invoke("accept-invite", { body: { acao: "pendentes" } })
@@ -52,6 +69,15 @@ const SemOrganizacao = () => {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {empresas.map((e) => (
+            <div key={e.org_id} className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm">
+              <p className="mb-3">Você já faz parte da <b>{e.nome}</b>.</p>
+              <Button className="w-full" disabled={!!aceitando} onClick={() => entrar(e.org_id)}>
+                {aceitando === e.org_id && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Entrar na {e.nome}
+              </Button>
+            </div>
+          ))}
           {convites.length > 0 ? (
             convites.map((c) => (
               <div key={c.token} className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm">
@@ -62,7 +88,7 @@ const SemOrganizacao = () => {
                 </Button>
               </div>
             ))
-          ) : (
+          ) : empresas.length > 0 ? null : (
             <div className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
               Peça ao administrador da sua empresa para enviar um convite para este e-mail. Assim que o
               convite existir, ele aparece aqui para você aceitar em um clique.

@@ -51,7 +51,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Perfil e papel definem a organização e o roteamento. Enquanto não chegam,
   // a aplicação continua em estado de carregamento — sem isso, a rota
   // protegida enxergaria "usuário sem organização" a cada abertura.
-  const fetchUserData = async (userId: string) => {
+  const fetchUserData = async (userId: string, consertou = false) => {
     try {
       const [profileRes, roleRes, supportRes] = await Promise.all([
         supabase.from("profiles").select("full_name, avatar_url, team_id, org_id").eq("user_id", userId).maybeSingle(),
@@ -63,6 +63,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // No modo suporte o banco trata o operador como admin da empresa visitada.
       setSupport(supportRes);
       const papel = (roleRes.data ?? []).find((r) => r.org_id === profileRes.data?.org_id) ?? null;
+      // Empresa ativa vazia, ou de uma empresa onde a pessoa não tem mais papel (saiu,
+      // foi removida, perfil apagado), mas ela é de outra: ativa uma delas e entra,
+      // em vez de cair em "Acesso pendente". Uma tentativa só, sem laço.
+      if (!supportRes && !papel && !consertou) {
+        const { data: empresas } = await supabase.rpc("minhas_empresas");
+        const destino = (empresas ?? [])[0];
+        if (destino) {
+          const { error } = await supabase.rpc("trocar_empresa", { _org_id: destino.org_id });
+          if (!error) return fetchUserData(userId, true);
+        }
+      }
       setRole(supportRes ? "admin" : (papel?.role as AppRole) ?? null);
       loadedForUserId.current = userId;
     } finally {
