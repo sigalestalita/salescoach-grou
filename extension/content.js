@@ -401,7 +401,7 @@
   }
 
   // ── Recording ──
-  async function startRecording() {
+  async function startRecording(opts = {}) {
     // Painel já fechado: esta instância terminou; quem grava é a nova.
     if (!overlay.isConnected) return;
     // Duas gravações ao mesmo tempo produzem um arquivo ilegível. Se já há uma
@@ -412,7 +412,7 @@
     }
     starting = true;
     try {
-      await beginRecording();
+      await beginRecording(opts);
     } finally {
       starting = false;
     }
@@ -478,7 +478,11 @@
     });
   }
 
-  async function beginRecording() {
+  /**
+   * opts.gravar: grava mesmo que a reunião estivesse marcada para o robô (o
+   * robô não entrou). opts.meetingId: continua na reunião já criada pelo coach.
+   */
+  async function beginRecording(opts = {}) {
 
     let hasScreen = false, hasSystemAudio = false;
     initEl.hidden = false;
@@ -486,7 +490,7 @@
     statusMsgEl.hidden = true;
     let meta = {};
     try { meta = (await chrome.storage.local.get(['meetingData'])).meetingData || {}; } catch {}
-    soCoach = meta.soCoach === true;
+    soCoach = meta.soCoach === true && !opts.gravar;
 
     // Por padrão grava só o áudio: microfone (vendedor) + a voz do cliente que
     // chega pela chamada. Sem seletor de tela e quase sem peso no computador.
@@ -648,7 +652,7 @@
       const token = await getValidToken();
       if (!token) throw new Error('sessão expirada — refaça login na extensão');
       const data = await chrome.storage.local.get(['meetingData']);
-      meetingId = await preCreateMeeting(token, data.meetingData || {});
+      meetingId = opts.meetingId || await preCreateMeeting(token, data.meetingData || {});
       if (meetingId) {
         chrome.storage.local.set({ lastMeetingId: meetingId });
         // Cópia do áudio subindo aos poucos: protege a reunião se a aba fechar.
@@ -735,6 +739,8 @@
       });
     }
     safeStorageSet({ recordingState: 'recording', recordingStartTime: startTime, recordingMode: 'coach', isScreenSharing: false });
+    // Confere se o robô entrou, mesmo que as dicas não liguem.
+    vigiarRobo(meta);
     notifyBackground('coachStarted', { mode: 'coach', startTime });
 
     setLiveText('Conectando a transcrição…');
@@ -751,8 +757,108 @@
     }
   }
 
+  // ── Robô que não entrou ──
+  //
+  // No modo só coach quem grava é o robô. Se ele fica na sala de espera do Meet
+  // sem ninguém admitir, ou não entra, a reunião acabava sem gravação e a
+  // análise saía só com a voz do vendedor (a transcrição das dicas). Agora a
+  // extensão confere o robô a cada 30 s: na sala de espera, pede para admitir;
+  // se ele não entrou em alguns minutos, avisa e deixa gravar por aqui.
+  const ROBO_CONFERE_MS = 30000;
+  const ROBO_PRAZO_MS = 3 * 60000;
+  const ROBO_DENTRO = ['na_chamada', 'gravando', 'processando'];
+  let roboTimer = null;
+  function pararVigiaRobo() {
+    if (roboTimer) { clearInterval(roboTimer); roboTimer = null; }
+  }
+  function statusDoRobo(meta) {
+    return new Promise((ok) => {
+      try {
+        chrome.runtime.sendMessage(
+          { action: 'calendarLookup', meetingUrl: meta.meetingUrl || location.href, title: document.title },
+          (r) => ok(chrome.runtime.lastError || !r ? undefined : (r.robo?.id === meta.meetingBotId ? r.robo.status : null)),
+        );
+      } catch { ok(undefined); }
+    });
+  }
+  function vigiarRobo(meta) {
+    pararVigiaRobo();
+    if (!meta.meetingBotId) return;
+    const desde = Date.now();
+    const gravarAqui = { label: 'Gravar pela extensão', onClick: () => gravarNoLugarDoRobo(meta) };
+    const conferir = async () => {
+      if (!coachAtivo) { pararVigiaRobo(); return; }
+      // undefined: a consulta falhou; null: o robô não está mais ativo (erro,
+      // cancelado ou saiu sem gravar).
+      const status = await statusDoRobo(meta);
+      if (!coachAtivo || status === undefined) return;
+      if (ROBO_DENTRO.includes(status)) { setAlert('robo', null); pararVigiaRobo(); return; }
+      const venceu = Date.now() - desde > ROBO_PRAZO_MS;
+      if (status === 'sala_de_espera') {
+        setAlert('robo', {
+          kind: 'warn', title: 'O robô está na sala de espera',
+          text: 'Clique em "Admitir" no aviso do Meet para ele entrar e gravar.' + (venceu ? ' Ou grave pela extensão.' : ''),
+          ...(venceu ? { action: gravarAqui } : {}),
+        });
+      } else if (status === null || venceu) {
+        setAlert('robo', {
+          kind: 'warn', title: 'O robô não entrou na reunião',
+          text: 'Esta reunião não está sendo gravada: só as dicas estão ligadas. Grave pela extensão para não perder a análise.',
+          action: gravarAqui,
+        });
+      }
+    };
+    roboTimer = setInterval(conferir, ROBO_CONFERE_MS);
+    setTimeout(conferir, 8000);
+  }
+
+  /**
+   * O robô não entrou: tira ele da agenda (não grava em dobro se aparecer
+   * depois) e passa a gravar pela extensão, na mesma reunião.
+   */
+  let trocandoParaGravacao = false;
+  async function gravarNoLugarDoRobo(meta) {
+    if (!coachAtivo || trocandoParaGravacao) return;
+    trocandoParaGravacao = true;
+    pararVigiaRobo();
+    const mid = meetingId;
+    for (const k of ['robo', 'sem-cliente', 'cliente-mudo', 'mic-mudo', 'live-off']) setAlert(k, null);
+    coachAtivo = false;
+    stopLive();
+    cleanup();
+    recEl.classList.remove('sc-coach');
+    overlay.classList.remove('sc-modo-coach');
+    recEl.querySelector('span').firstChild.nodeValue = 'REC ';
+    stopBtn.title = 'Parar e enviar';
+    stopBtn.setAttribute('aria-label', 'Parar e enviar');
+    try {
+      const novo = { ...meta, soCoach: false, meetingBotId: null };
+      await chrome.storage.local.set({ meetingData: novo });
+    } catch {}
+    // Em paralelo: o seletor da aba (quando precisa) tem de abrir logo depois do clique.
+    (async () => {
+      const token = await getValidToken().catch(() => null);
+      if (!token) return;
+      const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY };
+      await Promise.allSettled([
+        fetchWithTimeout(`${SUPABASE_URL}/functions/v1/meeting-bot`, {
+          method: 'POST', headers, body: JSON.stringify({ action: 'cancelar', id: meta.meetingBotId }),
+        }, 15000),
+        mid ? fetchWithTimeout(`${SUPABASE_URL}/rest/v1/meetings?id=eq.${encodeURIComponent(mid)}`, {
+          method: 'PATCH', headers: { ...headers, Prefer: 'return=minimal' }, body: JSON.stringify({ meeting_bot_id: null }),
+        }, 15000) : null,
+      ]);
+    })();
+    try {
+      await startRecording({ gravar: true, meetingId: mid });
+    } finally {
+      trocandoParaGravacao = false;
+    }
+  }
+
   function encerrarCoach() {
     coachAtivo = false;
+    pararVigiaRobo();
     recordingEl.hidden = true;
     stopLive();
     cleanup();
@@ -1642,7 +1748,10 @@
    * cliente. O vídeo que o Chrome obriga a pedir é descartado na hora.
    */
   async function ouvirPelaAba() {
-    if (!clienteMix || !mediaRecorder || mediaRecorder.state !== 'recording') return;
+    // Vale também no modo só coach (o robô grava): antes, sem gravador local, o
+    // clique não fazia nada e as dicas seguiam só com a voz do vendedor.
+    const ativo = coachAtivo || (mediaRecorder && mediaRecorder.state === 'recording');
+    if (!clienteMix || !ativo) return;
     const s = await pedirTela(false);
     if (!s) return;
     for (const t of s.getVideoTracks()) { t.stop(); s.removeTrack(t); }
