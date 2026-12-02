@@ -112,8 +112,13 @@ export async function getCaller(req: Request): Promise<CallerContext> {
   // gravação, robô e análise nunca se perdem por causa da empresa ativa.
   let orgId: string | null = profile?.org_id ?? null;
   let teamId: string | null = profile?.team_id ?? null;
+  // Quem tem mais de um papel na mesma empresa (ex.: admin e gestor) fica com o
+  // mais alto. maybeSingle() aqui dava erro com duas linhas e o papel sumia.
+  const ORDEM: Record<string, number> = { admin: 0, gestor: 1, vendedor: 2 };
+  const maisAlto = <T extends { role: string }>(rows: T[]): T | null =>
+    [...rows].sort((a, b) => (ORDEM[a.role] ?? 9) - (ORDEM[b.role] ?? 9))[0] ?? null;
   const papelNa = async (id: string) =>
-    (await admin.from("user_roles").select("role").eq("user_id", user.id).eq("org_id", id).maybeSingle()).data;
+    maisAlto(((await admin.from("user_roles").select("role").eq("user_id", user.id).eq("org_id", id)).data ?? []) as { role: string }[]);
   const statusDa = async (id: string) =>
     (await admin.from("organizations").select("status, demo_ends_at").eq("id", id).maybeSingle()).data;
 
@@ -125,9 +130,14 @@ export async function getCaller(req: Request): Promise<CallerContext> {
     const { data: vinculos } = await admin.from("user_roles")
       .select("org_id, role, team_id").eq("user_id", user.id);
     // Prefere uma empresa ativa; entre as ativas, a primeira por id (estável).
-    const candidatas = ((vinculos ?? []) as { org_id: string; role: string; team_id: string | null }[])
-      .filter((v) => v.org_id && v.org_id !== orgId)
-      .sort((a, b) => a.org_id.localeCompare(b.org_id));
+    // Uma linha por empresa, com o papel mais alto dela.
+    const porEmpresa = new Map<string, { org_id: string; role: string; team_id: string | null }>();
+    for (const v of (vinculos ?? []) as { org_id: string; role: string; team_id: string | null }[]) {
+      if (!v.org_id || v.org_id === orgId) continue;
+      const atual = porEmpresa.get(v.org_id);
+      if (!atual || (ORDEM[v.role] ?? 9) < (ORDEM[atual.role] ?? 9)) porEmpresa.set(v.org_id, v);
+    }
+    const candidatas = [...porEmpresa.values()].sort((a, b) => a.org_id.localeCompare(b.org_id));
     let escolhida: { org_id: string; role: string; team_id: string | null } | null = null;
     let orgEscolhida: typeof org = null;
     for (const v of candidatas) {
