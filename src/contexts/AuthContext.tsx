@@ -62,7 +62,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setProfile(profileRes.data ?? null);
       // No modo suporte o banco trata o operador como admin da empresa visitada.
       setSupport(supportRes);
-      const papel = (roleRes.data ?? []).find((r) => r.org_id === profileRes.data?.org_id) ?? null;
+      // Mais de um papel na mesma empresa (ex.: admin e gestor): vale o mais alto.
+      const ordem: Record<string, number> = { admin: 0, gestor: 1, vendedor: 2 };
+      const papel = (roleRes.data ?? [])
+        .filter((r) => r.org_id === profileRes.data?.org_id)
+        .sort((a, b) => (ordem[a.role] ?? 9) - (ordem[b.role] ?? 9))[0] ?? null;
       // Empresa ativa vazia, ou de uma empresa onde a pessoa não tem mais papel (saiu,
       // foi removida, perfil apagado), mas ela é de outra: ativa uma delas e entra,
       // em vez de cair em "Acesso pendente". Uma tentativa só, sem laço.
