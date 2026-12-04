@@ -111,3 +111,38 @@ tarefa também são criadas, com o texto de atendimento (aderência, saúde,
 etapas, sinais, compromissos). Dados de venda (nota, temperatura, critérios,
 dores) não saem de conversa de atendimento, e vice-versa; resumo, próximo
 passo, datas, fala e link saem das duas.
+
+## Grou: Playbook CS — Sinaleira v4
+
+A Grou avalia as agendas de CS pelo **Playbook CS — Sinaleira GROU v4**, criado
+pela migração `20261204120000_playbook_cs_grou_v4.sql` (só para a organização
+`grou`; pode rodar de novo, atualiza sem duplicar).
+
+- **Nota**: as 3 dimensões da rubrica do v4 são as etapas do playbook,
+  Argumentação apropriada, Ensinamento apropriado e Oferta assertiva, 0 a 10
+  cada. A nota da agenda é o total sobre 30 convertido para 0-100 (27/30 = 90),
+  e a justificativa abre com "X/30 — Excelente | Bom | Regular | Abaixo do
+  esperado | Crítico".
+- **Saúde do cliente** = cor da sinaleira: vermelho, amarelo, verde. Só o
+  vermelho conta como cliente em risco no painel.
+- **Condução**: os 15 indicadores do v4 (5 por dimensão), cada um atendido ou
+  não, com a evidência.
+- **Sinais**: as 4 causas do vermelho (sem certificação, responsável saiu, PDA
+  não resolveu, dificuldade de uso), cancelamento, uso caindo e os de venda
+  (mais créditos ou licenças, novos times, serviços, renovação, orçamento).
+- **Agenda de CS que vira venda**: o playbook tem expansão comercial ligada; a
+  venda é avaliada dentro de Oferta assertiva, a oportunidade vai para os
+  campos `oportunidade_de_venda`, `valor_estimado` e `decisores_e_prazo`, e
+  gestores contam como decisores, sem tirar nota por orçamento a confirmar.
+- **Tipos de agenda** ligados ao playbook, cada um com as regras do momento e
+  o roteiro de perguntas da extensão: `cs_onboarding` (CS · Onboarding, 0 a 60
+  dias), `cs_acompanhamento` (CS · Acompanhamento pela sinaleira),
+  `cs_retencao` (CS · Retenção, cliente em risco) e `cs_expansao` (CS ·
+  Expansão e renovação). Tipos de CS que já existiam (nome com "CS", "Sucesso
+  do cliente", "Customer Success" ou "Pós-venda") também passam a usar o
+  playbook.
+
+A cor da sinaleira e o tempo de licença vêm do sistema de CS e não chegam ao
+Sales Coach: a IA julga pelo que foi dito na agenda e, quando não dá para saber
+o momento do cliente, diz isso e avalia se o analista investigou antes de
+argumentar.
